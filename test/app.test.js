@@ -182,3 +182,23 @@ test("the office's time zone comes from the Dashboard's X-TDC-Office header (CON
   d.setTz(null);
   assert.equal(d.today(), '2026-11-30', 'no header: own default');
 });
+
+test('provider colours: from the Dashboard (X-TDC-Office prov), the rest in order, never twice', () => {
+  const { provColours } = require('../lib/pages');
+  const provs = [{ provNum: 1 }, { provNum: 2 }, { provNum: 3 }];
+  const c = provColours(provs, { 2: 'blue' });
+  assert.equal(c.get(2), 'blue');
+  assert.equal(c.get(1), 'teal');
+  assert.equal(c.get(3), 'purple');
+  assert.equal(provColours(provs, null).get(1), 'blue');
+});
+
+test('provider colour dots show on the Production and Collections pages', async () => {
+  const s = await start();
+  try {
+    const r = await s.req('/production');
+    assert.match(r.text, /tdc-prov-swatch" style="background:var\(--tdc-prov-blue\)"/);
+    assert.match(r.text, /fill:var\(--tdc-prov-/);
+    assert.match((await s.req('/collections')).text, /tdc-prov-swatch/);
+  } finally { await s.close(); }
+});
