@@ -37,7 +37,7 @@ async function fakeGitHub(version, tgz, { badSum = false } = {}) {
   const sum = badSum ? '0'.repeat(64) : crypto.createHash('sha256').update(tgz).digest('hex');
   const srv = http.createServer((req, res) => {
     const base = `http://127.0.0.1:${srv.address().port}`;
-    if (req.url === '/repos/x/releases/latest') {
+    if (req.url === '/repos/x/releases/latest' || req.url === `/repos/x/releases/tags/v${version}`) {
       res.setHeader('content-type', 'application/json');
       return res.end(JSON.stringify({ tag_name: `v${version}`, prerelease: false, draft: false, assets: [
         { name, browser_download_url: `${base}/dl/${name}` },
@@ -100,7 +100,11 @@ test('the server checks its settings with --check', () => {
   const { spawnSync } = require('node:child_process');
   const ok = spawnSync(process.execPath, [path.join(ROOT, 'server.js'), '--check'], { env: { ...process.env, TDC_STAGE: 'design', MODULE_SECRET: 'a'.repeat(64), GATEWAY_KEY: 'odg_test_key_for_unit_tests_0001', TDC_CONFIG: tmpDir() }, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
-  const bad = spawnSync(process.execPath, [path.join(ROOT, 'server.js'), '--check'], { env: { ...process.env, TDC_STAGE: 'design', MODULE_SECRET: '', TDC_CONFIG: tmpDir() }, encoding: 'utf8' });
+  // Keys may come later from the Dashboard (module.env), so only a bad stage fails.
+  const waiting = spawnSync(process.execPath, [path.join(ROOT, 'server.js'), '--check'], { env: { ...process.env, TDC_STAGE: 'live', MODULE_SECRET: '', GATEWAY_KEY: '', TDC_CONFIG: tmpDir() }, encoding: 'utf8' });
+  assert.equal(waiting.status, 0, waiting.stderr);
+  assert.doesNotMatch(waiting.stdout, /a{64}|odg_/, 'never prints a value');
+  const bad = spawnSync(process.execPath, [path.join(ROOT, 'server.js'), '--check'], { env: { ...process.env, TDC_STAGE: 'nope', TDC_CONFIG: tmpDir() }, encoding: 'utf8' });
   assert.notEqual(bad.status, 0);
 });
 
@@ -160,4 +164,97 @@ test('updater goes back when a new version never answers, and skips it after', a
 test('AUTO_UPDATE=off never checks', async () => {
   const r = createRunner({ configDir: tmpDir(), env: { AUTO_UPDATE: 'off' }, fetchImpl: () => { throw new Error('should not fetch'); }, quiet: true });
   assert.equal(await r.checkForUpdate(), 'off');
+});
+
+// ---- Updates from the Dashboard (CONTRACT §10): update.json and version.json ----
+
+const shared = (dir) => { const d = path.join(dir, 'shared'); fs.mkdirSync(d, { recursive: true }); return d; };
+const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+
+test('update.json: "update-now" installs, clears the request and writes version.json', async () => {
+  const port = await freePort();
+  const { dir, env } = await setup(port);
+  const sh = shared(dir);
+  const next = bump(OWN);
+  const gh = await fakeGitHub(next, release(next));
+  // Automatic updates off from the Dashboard: the nightly check does nothing, "Update now" still works.
+  fs.writeFileSync(path.join(sh, 'update.json'), JSON.stringify({ autoUpdate: false, pin: null, request: null }));
+  const r = createRunner({ configDir: dir, env: { ...env, UPDATE_API: gh.api }, startupMs: 15000, quiet: true });
+  try {
+    r.start();
+    r.report(null);
+    assert.equal(readJson(path.join(sh, 'version.json')).running, OWN);
+    assert.equal(await r.checkForUpdate(), 'off');
+    fs.writeFileSync(path.join(sh, 'update.json'), JSON.stringify({ autoUpdate: false, pin: null, request: 'update-now' }));
+    assert.equal(await r.poll(), `updated:${next}`);
+    const u = readJson(path.join(sh, 'update.json'));
+    assert.equal(u.request, null, 'request cleared');
+    assert.equal(u.autoUpdate, false, 'the rest of update.json is kept');
+    const v = readJson(path.join(sh, 'version.json'));
+    assert.equal(v.running, next);
+    assert.equal(v.previous, OWN);
+    assert.equal(v.result, `updated:${next}`);
+    assert.ok(Date.parse(v.lastCheck));
+    assert.equal(await r.poll(), null, 'nothing to do once the request is cleared');
+
+    // "Roll back" goes back to the version before and doesn't reinstall this one.
+    fs.writeFileSync(path.join(sh, 'update.json'), JSON.stringify({ autoUpdate: true, pin: null, request: 'roll-back' }));
+    assert.equal(await r.poll(), `rolled-back:${next}`);
+    assert.equal(r.activeDir().version, OWN);
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/health`)).json()).version, OWN);
+    assert.equal(readJson(path.join(sh, 'version.json')).running, OWN);
+    assert.equal(await r.checkForUpdate(), 'current', 'the rolled-back version is skipped');
+  } finally {
+    await r.stop();
+    await gh.close();
+  }
+});
+
+test('update.json: a pin installs that version; AUTO_UPDATE=off in the YAML wins', async () => {
+  const port = await freePort();
+  const { dir, env } = await setup(port);
+  const sh = shared(dir);
+  const next = bump(OWN);
+  const gh = await fakeGitHub(next, release(next));
+  fs.writeFileSync(path.join(sh, 'update.json'), JSON.stringify({ autoUpdate: true, pin: null, request: 'update-now' }));
+  const pinned = createRunner({ configDir: dir, env: { ...env, UPDATE_API: gh.api, AUTO_UPDATE: 'off' }, startupMs: 15000, quiet: true });
+  try {
+    assert.equal(await pinned.poll(), 'off', 'the YAML says off: nothing installed');
+    assert.equal(pinned.activeDir().version, OWN);
+  } finally { await pinned.stop(); }
+  fs.writeFileSync(path.join(sh, 'update.json'), JSON.stringify({ autoUpdate: true, pin: OWN, request: null }));
+  const r = createRunner({ configDir: dir, env: { ...env, UPDATE_API: gh.api }, startupMs: 15000, quiet: true });
+  try {
+    r.start();
+    assert.equal(await r.checkForUpdate(), 'current', 'pinned to the running version: no update');
+    fs.writeFileSync(path.join(sh, 'update.json'), JSON.stringify({ autoUpdate: true, pin: next, request: null }));
+    assert.equal(await r.poll(), `updated:${next}`, 'a new pin is acted on right away');
+  } finally {
+    await r.stop();
+    await gh.close();
+  }
+});
+
+test('update.json in a read-only folder: the request is done once, and nothing breaks', async () => {
+  if (process.platform === 'win32' || process.getuid?.() === 0) return; // chmod doesn't stop root or Windows
+  const { dir, env } = await setup(await freePort());
+  const sh = shared(dir);
+  fs.writeFileSync(path.join(sh, 'update.json'), JSON.stringify({ autoUpdate: true, pin: null, request: 'roll-back' }));
+  fs.chmodSync(sh, 0o555);
+  const r = createRunner({ configDir: dir, env, quiet: true });
+  try {
+    assert.equal(await r.poll(), 'nothing-to-roll-back');
+    assert.equal(await r.poll(), null, 'remembered, not done again');
+    r.report('x'); // can't write version.json: logged, no crash
+  } finally {
+    fs.chmodSync(sh, 0o755);
+    await r.stop();
+  }
+});
+
+test('bad update.json is ignored', () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(shared(dir), 'update.json'), '{not json');
+  const r = createRunner({ configDir: dir, env: {}, quiet: true });
+  assert.deepEqual([r.readControl().autoUpdate, r.readControl().pin, r.readControl().request], [true, null, null]);
 });

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Makes Practice Numbers' settings file for the office server (TrueNAS).
+ * Makes a Practice Numbers settings file, for running it WITHOUT the Dashboard's
+ * module.env (a test box). In the office the Dashboard writes the keys instead
+ * (CONTRACT §8) and its module.env wins over this file.
  *
  *   node scripts/init.js /config            writes /config/.env (live stage)
  *   node scripts/init.js /config --force    replaces an existing one

@@ -23,9 +23,12 @@ The Dashboard home gets one tile, **Production MTD**: month to date against last
 
 - It listens only on the NAS itself (`127.0.0.1:3104`) and answers only requests signed by the Dashboard.
 - It reaches Open Dental only through the gateway (`127.0.0.1:8787`) with its own `numbers` key.
+- **Every key is entered in the Dashboard** (Settings → Modules). The Dashboard writes Practice Numbers' `module.env`; Practice Numbers checks it every 30 seconds, so a new key works without a restart. Nobody edits a settings file in the office.
+- Updates can be driven from the Dashboard's Updates page too (auto-update on/off, pin a version, Update now, Roll back).
 - It checks every 5 minutes that the gateway's stage matches its own (`TDC_STAGE=live` in the office). If not, it shows **Numbers are paused** instead of numbers.
 - Nothing from Open Dental is written to disk. Totals stay in memory for 5 minutes; patient lists aren't kept at all.
 - Merging a new version to `main` publishes a release and the image `ghcr.io/mullet156/tdc-practice-numbers`. The office copy installs it by itself at 3 am, and goes back to the last good version if the new one doesn't start.
+- For the practice, the install is the one-file `tdc-office.yaml` (TDC-Office-Installer); `docs/truenas.md` is for running Practice Numbers on its own.
 
 ## Try it on your own computer (Windows, fake data)
 
@@ -46,7 +49,7 @@ The demo gateway answers only some reports with fake data, so some cards say **N
 
 **In the office, after [docs/truenas.md](docs/truenas.md):**
 
-1. The app log has a line with `"event":"stage_ok"`, `"stage":"live"` and `"key_ok":true`.
+1. After entering the key in the Dashboard, the app log has a line with `"event":"stage_ok"`, `"stage":"live"` and `"key_ok":true` within a minute.
 2. In **System → Shell**: `curl http://127.0.0.1:3104/health` answers `{"ok":true,…}`.
 3. Log in to the Dashboard as an owner. Open **Practice Numbers**. You should see four big tabs: At a glance, Production, Collections, A/R.
 4. **At a glance:** the number cards show this month so far, each with an arrow line "vs Oct 1 – 17" and "vs last year". Check one number against Open Dental (for example **Reports → Production and Income** for the same dates).
@@ -59,7 +62,7 @@ The demo gateway answers only some reports with fake data, so some cards say **N
 
 **Contract check (for agents):** on the NAS, with the module running, from a copy of TDC-Dental-Dashboard:
 ```
-node scripts/check-module.js http://127.0.0.1:3104 --env /mnt/POOL/apps/tdc-numbers/.env
+node scripts/check-module.js http://127.0.0.1:3104 --env /mnt/POOL/apps/tdc-office/modules/numbers/module.env
 ```
 
 ## Next

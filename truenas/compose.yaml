@@ -1,5 +1,7 @@
+# Practice Numbers on its own (while it's being built). The practice install is the
+# one-file tdc-office.yaml in TDC-Office-Installer (CONTRACT §10).
 # TrueNAS: Apps -> Discover Apps -> ⋮ -> Install via YAML. Name it tdc-numbers.
-# Change the volumes line to your folder. See docs/truenas.md.
+# Change the two folder paths on the left of the volumes lines. See docs/truenas.md.
 services:
   tdc-numbers:
     image: ghcr.io/mullet156/tdc-practice-numbers:latest
@@ -7,10 +9,19 @@ services:
     # Host network: listens on 127.0.0.1:3104 of the NAS, where only the Dashboard
     # reaches it, and reaches the gateway on 127.0.0.1:8787.
     network_mode: host
-    user: "568:568" # TrueNAS's "apps" user; it must own the folder below
+    user: "568:568" # TrueNAS's "apps" user; it must own the folders below
     environment:
       TZ: America/Los_Angeles
-      AUTO_UPDATE: "on" # "off" stays on the version in the image
+      TDC_STAGE: live
+      GATEWAY_URL: http://127.0.0.1:8787
       UPDATE_HOUR: "3" # checks GitHub for a new release at 3 am
+      # Leave these out to let the Dashboard's Updates page decide:
+      # AUTO_UPDATE: "off"     never update by itself
+      # UPDATE_PIN: "0.3.0"    stay on this version
     volumes:
-      - /mnt/POOL/apps/tdc-numbers:/config
+      # Its own folder (downloaded versions, update state). Never Open Dental data.
+      - /mnt/POOL/apps/tdc-office/numbers:/config
+      # Written by the Dashboard: module.env (keys) and update.json. Read-only, as
+      # CONTRACT §10 says today. Writing version.json here needs it read-write
+      # (TDC-Office-Plan issue #79); until then the Dashboard can't show the version.
+      - /mnt/POOL/apps/tdc-office/modules/numbers:/config/shared:ro
