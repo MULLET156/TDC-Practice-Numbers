@@ -6,7 +6,8 @@ Module id `numbers`, port 3104, accent Bronze. **Read only. Owner and admin only
 
 ## Rules
 - Node.js 20+ built-ins only. No npm dependencies.
-- Pull `main` and check open PRs first. Short branch → PR → **merge it yourself** when CI is green (Windows and Linux) and `scripts/check-module.js` (in TDC-Dental-Dashboard) passes. Merging `main` redeploys the Hostinger app: check its `/health` right after and revert at once if it broke. Contract changes need Ryan's OK first.
+- Pull `main` and check open PRs first. Short branch → PR → **merge it yourself** when CI is green (Windows and Linux) and `scripts/check-module.js` (in TDC-Dental-Dashboard) passes. Bump the version in `package.json` to publish: merging a new version to `main` publishes a release and the image `ghcr.io/mullet156/tdc-practice-numbers`, which the office TrueNAS installs by itself at night (rolls back if it doesn't start). Check the release workflow went green. Contract changes need Ryan's OK first.
+- **Where it runs** (Ryan, 2026-11-27): only in the office on TrueNAS (`docs/truenas.md`), `TDC_STAGE=live`, real Open Dental. No Hostinger. Build and test with fake data only (the demo gateway, `npm run dev` in opendental-claude, and `test/helpers.js`). **Never pull real patient details into your chat**: check the office setup with `/health`, totals, or test patient PatNum 8133.
 - Open Dental only through the gateway with this module's key, using `vendor/opendental-core/` (never edit it; update with `node scripts/sync-core.js <version>`). Need a report? Open `Report request: <name>` in opendental-claude.
 - **Real numbers only** (Ryan, 2026-11-17): no sample or made-up numbers on the pages. A report the gateway doesn't answer shows "Not available yet". Tests use invented data only.
 - Open Dental data stays in memory (5-minute cache for totals); patient lists (`/api/list/*`) are never cached, never logged, and only load after a tap. No patient names on totals pages or the tile.
@@ -15,7 +16,8 @@ Module id `numbers`, port 3104, accent Bronze. **Read only. Owner and admin only
 - README and PR descriptions in plain language, Windows first, with "How to test". Update only the Practice Numbers row in TDC-Office-Plan/STATUS.md.
 
 ## Map
-- `server.js` — reads `.env`, builds the gateway client, starts the app.
+- `server.js` — reads `.env` (or `$TDC_CONFIG/.env`), builds the gateway client, starts the app. `--check` checks settings.
+- `scripts/runner.js` — the TrueNAS updater (from the Daysheet/gateway); `scripts/init.js` makes the office `.env`; `scripts/build.js` the release download. `Dockerfile`, `truenas/compose.yaml`, `.github/workflows/release.yml`.
 - `lib/app.js` — routes, signature + role check, stage guard (every 5 min), tile, manifest, logs.
 - `lib/data.js` — every report call, the in-memory cache, totals and comparisons.
 - `lib/periods.js` — date ranges and what each is compared with. `lib/pages.js` — HTML. `lib/charts.js` — SVG charts. `lib/fmt.js` — money, %, arrows.

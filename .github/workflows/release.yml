@@ -1,0 +1,58 @@
+name: Release
+# When main has a version (package.json) that isn't released yet: runs the tests, publishes
+# release v<version> with tdc-practice-numbers-<version>.tar.gz and SHA256SUMS, and pushes
+# the image ghcr.io/mullet156/tdc-practice-numbers (:<version> and :latest).
+# The office copy on TrueNAS installs the new release by itself at night (scripts/runner.js).
+# Merges that don't change the version publish nothing. Run by hand from the Actions tab too.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  packages: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Is this version released yet?
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$(node -p "require('./package.json').version")"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"; echo "$TAG is already released; nothing to do."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.tag.outputs.new == 'true'
+        run: npm test
+      - if: steps.tag.outputs.new == 'true'
+        run: node scripts/build.js
+      - name: Publish the release
+        if: steps.tag.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/*.tar.gz dist/SHA256SUMS --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+      - name: Publish the image
+        if: steps.tag.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          IMAGE=ghcr.io/mullet156/tdc-practice-numbers
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -t "$IMAGE:${TAG#v}" -t "$IMAGE:latest" .
+          docker push "$IMAGE:${TAG#v}"
+          docker push "$IMAGE:latest"

@@ -1,0 +1,16 @@
+# TrueNAS: Apps -> Discover Apps -> ⋮ -> Install via YAML. Name it tdc-numbers.
+# Change the volumes line to your folder. See docs/truenas.md.
+services:
+  tdc-numbers:
+    image: ghcr.io/mullet156/tdc-practice-numbers:latest
+    restart: unless-stopped
+    # Host network: listens on 127.0.0.1:3104 of the NAS, where only the Dashboard
+    # reaches it, and reaches the gateway on 127.0.0.1:8787.
+    network_mode: host
+    user: "568:568" # TrueNAS's "apps" user; it must own the folder below
+    environment:
+      TZ: America/Los_Angeles
+      AUTO_UPDATE: "on" # "off" stays on the version in the image
+      UPDATE_HOUR: "3" # checks GitHub for a new release at 3 am
+    volumes:
+      - /mnt/POOL/apps/tdc-numbers:/config
