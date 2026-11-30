@@ -238,7 +238,7 @@ function createRunner({ configDir, env = process.env, fetchImpl = globalThis.fet
     try {
       writeJson(versionFile, { running, previous: previous && previous !== running ? previous : null, lastCheck, result: lastResult });
     } catch (e) {
-      warnOnce('version-json', `can't write ${versionFile} (${e.code}); the Dashboard won't see the version (CONTRACT §10 wants this folder writable)`);
+      warnOnce('version-json', `can't write ${versionFile} (${e.code}); the Dashboard won't see the version (mount it read-write, CONTRACT §10)`);
     }
   }
 
@@ -311,7 +311,7 @@ function createRunner({ configDir, env = process.env, fetchImpl = globalThis.fet
         } catch (e) {
           // Read-only folder: remember this request so it's done once only.
           writeState({ ...readState(), handled: c.stamp });
-          warnOnce('update-json', `can't clear the request in ${updateFile} (${e.code}); done once and remembered (CONTRACT §10 wants this folder writable)`);
+          warnOnce('update-json', `can't clear the request in ${updateFile} (${e.code}); done once and remembered (mount it read-write, CONTRACT §10)`);
         }
       } else if (pinNow() !== lastPin) {
         result = await checkForUpdate({ force: true }).catch((e) => `failed: ${e.message}`);
