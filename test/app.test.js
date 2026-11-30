@@ -22,7 +22,7 @@ test('manifest follows CONTRACT §4', async () => {
   const s = await start();
   try {
     const m = (await s.req('/manifest.json', { roles: 'system' })).json;
-    assert.equal(m.id, 'numbers'); assert.equal(m.contract, 1); assert.equal(m.icon, 'chart');
+    assert.equal(m.id, 'numbers'); assert.equal(m.contract, 1); assert.equal(m.icon, 'chart'); assert.equal(m.opendental, 'read');
     assert.deepEqual(m.roles, ['owner', 'admin']);
     assert.ok(m.tiles.some((t) => t.id === 'production-mtd'));
   } finally { await s.close(); }
@@ -171,4 +171,14 @@ test('vendored core/ files are unchanged (CONTRACT §7)', () => {
     const buf = fs.readFileSync(path.join(dir, file));
     assert.equal(crypto.createHash('sha256').update(buf).digest('hex'), hash, `${file} was edited`);
   }
+});
+
+test("the office's time zone comes from the Dashboard's X-TDC-Office header (CONTRACT §3)", () => {
+  const { createData } = require('../lib/data');
+  const d = createData({ client: {}, now: () => Date.parse('2026-12-01T06:30:00Z'), tz: 'America/Los_Angeles' });
+  assert.equal(d.today(), '2026-11-30');
+  d.setTz('America/New_York');
+  assert.equal(d.today(), '2026-12-01');
+  d.setTz(null);
+  assert.equal(d.today(), '2026-11-30', 'no header: own default');
 });

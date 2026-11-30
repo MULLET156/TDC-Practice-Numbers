@@ -38,11 +38,13 @@ try {
   gw = createSwitchableClient(() => ({ url: settings.get('GATEWAY_URL') || 'http://127.0.0.1:8787', key: settings.get('GATEWAY_KEY') || '' }));
   app = createApp({
     secret: () => settings.get('MODULE_SECRET'),
+    // module.env is there but has no gateway key: the module is switched off in the Dashboard.
+    switchedOff: () => settings.hasModuleFile() && !settings.get('GATEWAY_KEY'),
     stage,
     client: gw.client,
     lists: String(settings.get('PATIENT_LISTS') || 'on').toLowerCase() !== 'off',
     countCodes,
-    tz: settings.get('TDC_TZ') || 'America/Los_Angeles',
+    tz: settings.get('TDC_TZ') || 'America/Los_Angeles', // fallback; the Dashboard's X-TDC-Office header wins
   });
 } catch (err) {
   console.error(`Practice Numbers can't start: ${err.message}`);
