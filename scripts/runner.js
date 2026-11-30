@@ -16,9 +16,20 @@
  * Adapted from opendental-claude gateway/runner.js (same owner, MIT), so the
  * gateway and the modules update the same way.
  *
+ * Updates from the Dashboard (CONTRACT §10): the runner also reads
+ * /config/shared/update.json ({ "autoUpdate": true, "pin": null,
+ * "request": null | "update-now" | "roll-back" }, the Dashboard's
+ * /modules/numbers/update.json), every 30 seconds. It acts on a request, then
+ * clears it, and writes /config/shared/version.json ({ running, previous,
+ * lastCheck, result }). AUTO_UPDATE or UPDATE_PIN set in the YAML win over
+ * update.json. If that folder is read-only, the runner still acts on each
+ * request once (it remembers it in /config/code/state.json) and says so in the log.
+ *
  * Settings (environment, or /config/.env):
- *   AUTO_UPDATE   on (default) or off
+ *   AUTO_UPDATE   on or off; when set, wins over update.json (default: update.json, else on)
+ *   UPDATE_PIN    x.y.z: stay on that release (wins over update.json's "pin")
  *   UPDATE_HOUR   0-23, default 3 (3 am)
+ *   TDC_UPDATE_DIR  where update.json/version.json are (default /config/shared)
  *   UPDATE_REPO   default MULLET156/TDC-Practice-Numbers
  *   UPDATE_API    default https://api.github.com (tests point this elsewhere)
  *   PORT          default 3104 (for the /health check)
@@ -81,20 +92,27 @@ function createRunner({ configDir, env = process.env, fetchImpl = globalThis.fet
     return { dir: baked, version: own };
   }
 
-  /** Newest regular release, if it's newer than what's running and not marked bad. */
-  async function findUpdate(running) {
-    const res = await fetchImpl(`${api}/repos/${repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json', ...ua }, signal: AbortSignal.timeout(30000) });
-    if (!res.ok) throw new Error(`GitHub answered ${res.status} for the latest release`);
+  /** A release as an update: the newest regular one, or the pinned one (tag v<pin>). */
+  async function findRelease(pin) {
+    const url = pin ? `${api}/repos/${repo}/releases/tags/v${pin}` : `${api}/repos/${repo}/releases/latest`;
+    const res = await fetchImpl(url, { headers: { Accept: 'application/vnd.github+json', ...ua }, signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error(pin ? `GitHub has no release v${pin} (${res.status})` : `GitHub answered ${res.status} for the latest release`);
     const rel = await res.json();
     if (rel.prerelease || rel.draft) return null;
     const version = String(rel.tag_name || '').replace(/^v/, '');
-    if (compareVersions(version, running) <= 0) return null;
-    if ((readState().bad || []).includes(version)) return null;
     const asset = (n) => (rel.assets || []).find((a) => a.name === n);
     const tarAsset = asset(`${NAME}-${version}.tar.gz`);
     const sums = asset('SHA256SUMS');
     if (!tarAsset || !sums) throw new Error(`Release v${version} has no ${NAME} download or SHA256SUMS`);
     return { version, tarUrl: tarAsset.browser_download_url, sumsUrl: sums.browser_download_url, tarName: tarAsset.name };
+  }
+
+  /** Newest regular release, if it's newer than what's running and not marked bad. */
+  async function findUpdate(running) {
+    const rel = await findRelease(null);
+    if (!rel || compareVersions(rel.version, running) <= 0) return null;
+    if ((readState().bad || []).includes(rel.version)) return null;
+    return rel;
   }
 
   async function download(url) {
@@ -153,7 +171,7 @@ function createRunner({ configDir, env = process.env, fetchImpl = globalThis.fet
     const s = readState();
     if (s.current !== version) return false;
     say(`v${version} didn't start properly; going back to ${s.previous ? `v${s.previous}` : 'the built-in version'}`);
-    writeState({ current: s.previous, previous: null, bad: [...new Set([...(s.bad || []), version])] });
+    writeState({ ...s, current: s.previous, previous: null, bad: [...new Set([...(s.bad || []), version])] });
     return true;
   }
 
@@ -181,16 +199,69 @@ function createRunner({ configDir, env = process.env, fetchImpl = globalThis.fet
     });
   }
 
+  // ---- What the YAML and the Dashboard ask for ----
+  const updateDir = env.TDC_UPDATE_DIR || path.join(configDir, 'shared');
+  const updateFile = path.join(updateDir, 'update.json');
+  const versionFile = path.join(updateDir, 'version.json');
+  const yamlAuto = env.AUTO_UPDATE !== undefined && env.AUTO_UPDATE !== '' ? String(env.AUTO_UPDATE).toLowerCase() !== 'off' : null;
+  const yamlPin = /^\d+\.\d+\.\d+$/.test(String(env.UPDATE_PIN || '')) ? env.UPDATE_PIN : null;
+  const warned = new Set();
+  const warnOnce = (k, msg) => { if (!warned.has(k)) { warned.add(k); say(msg); } };
+
+  function fileStamp(f) { try { const st = fs.statSync(f); return `${st.mtimeMs}:${st.size}`; } catch { return null; } }
+  /** update.json, or the defaults when it's missing or unreadable. */
+  function readControl() {
+    let c = {};
+    try { c = JSON.parse(fs.readFileSync(updateFile, 'utf8')) || {}; } catch (e) {
+      if (e.code !== 'ENOENT') warnOnce('bad-update-json', `can't read ${updateFile} (${e.code || 'not valid JSON'}); using the defaults`);
+    }
+    const pin = /^\d+\.\d+\.\d+$/.test(String(c.pin || '')) ? String(c.pin) : null;
+    const request = ['update-now', 'roll-back'].includes(c.request) ? c.request : null;
+    return { autoUpdate: c.autoUpdate !== false, pin, request, raw: c, stamp: fileStamp(updateFile) };
+  }
+  const autoOn = () => (yamlAuto !== null ? yamlAuto : readControl().autoUpdate);
+  const pinNow = () => yamlPin || readControl().pin;
+
+  function writeJson(file, obj) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file + '.tmp', JSON.stringify(obj, null, 2) + '\n');
+    fs.renameSync(file + '.tmp', file);
+  }
+  let lastCheck = null;
+  let lastResult = null;
+  /** version.json for the Dashboard's Updates page. */
+  function report(result) {
+    if (result) { lastResult = result; lastCheck = new Date().toISOString(); }
+    const s = readState();
+    const running = (child && child.version) || activeDir().version;
+    const previous = s.current === running ? s.previous || (s.current ? versionOf(baked) : null) : s.current || null;
+    try {
+      writeJson(versionFile, { running, previous: previous && previous !== running ? previous : null, lastCheck, result: lastResult });
+    } catch (e) {
+      warnOnce('version-json', `can't write ${versionFile} (${e.code}); the Dashboard won't see the version (CONTRACT §10 wants this folder writable)`);
+    }
+  }
+
   /** One update check: install, switch, confirm health, or roll back. Returns what happened. */
-  async function checkForUpdate() {
-    if (String(env.AUTO_UPDATE || 'on').toLowerCase() === 'off') return 'off';
+  async function checkForUpdate({ force = false } = {}) {
+    if (yamlAuto === false) return 'off';
+    if (!force && !autoOn()) return 'off';
     const running = activeDir().version;
-    const update = await findUpdate(running);
-    if (!update) return 'current';
-    say(`installing v${update.version} (running v${running})`);
+    const pin = pinNow();
+    let update;
+    if (pin) {
+      if (pin === running) return 'current';
+      if (compareVersions(pin, versionOf(baked)) < 0) return `pinned:${pin}-is-older-than-the-image`;
+      update = await findRelease(pin);
+      if (!update) return 'current';
+    } else {
+      update = await findUpdate(running);
+      if (!update) return 'current';
+    }
+    say(`installing v${update.version} (running v${running})${pin ? ' (pinned)' : ''}`);
     await install(update);
     const s = readState();
-    writeState({ current: update.version, previous: s.current, bad: s.bad || [] });
+    writeState({ ...s, current: update.version, previous: s.current, bad: s.bad || [] });
     await stopChild();
     start();
     if (await waitHealthy(startupMs, update.version)) {
@@ -205,7 +276,54 @@ function createRunner({ configDir, env = process.env, fetchImpl = globalThis.fet
     return `rolled-back:${update.version}`;
   }
 
+  /** Roll back on request: back to the previous version, and don't reinstall this one. */
+  async function rollBackNow() {
+    if (yamlAuto === false || yamlPin) return 'pinned-in-yaml';
+    const s = readState();
+    if (!s.current) return 'nothing-to-roll-back';
+    const from = s.current;
+    say(`rolling back from v${from} (asked from the Dashboard)`);
+    writeState({ ...s, current: s.previous, previous: null, bad: [...new Set([...(s.bad || []), from])] });
+    await stopChild();
+    const c = start();
+    const to = activeDir().version;
+    const ok = c && (await waitHealthy(startupMs, to));
+    return ok ? `rolled-back:${from}` : `rolled-back:${from}-not-answering`;
+  }
+
+  /** Act on update.json: a new request, or a changed pin. Clears the request. */
+  let lastPin = pinNow();
+  let busy = false;
+  async function poll() {
+    if (busy) return null;
+    busy = true;
+    try {
+      const c = readControl();
+      const s = readState();
+      let result = null;
+      const fresh = c.request && c.stamp !== s.handled;
+      if (fresh) {
+        say(`Dashboard asks: ${c.request}`);
+        result = await (c.request === 'roll-back' ? rollBackNow() : checkForUpdate({ force: true })).catch((e) => `failed: ${e.message}`);
+        try {
+          writeJson(updateFile, { ...c.raw, request: null });
+          writeState({ ...readState(), handled: null });
+        } catch (e) {
+          // Read-only folder: remember this request so it's done once only.
+          writeState({ ...readState(), handled: c.stamp });
+          warnOnce('update-json', `can't clear the request in ${updateFile} (${e.code}); done once and remembered (CONTRACT §10 wants this folder writable)`);
+        }
+      } else if (pinNow() !== lastPin) {
+        result = await checkForUpdate({ force: true }).catch((e) => `failed: ${e.message}`);
+      }
+      lastPin = pinNow();
+      if (result) { say(`update: ${result}`); report(result); }
+      return result;
+    } finally { busy = false; }
+  }
+
   let timer = null;
+  let pollTimer = null;
   let lastDay = null;
   function schedule() {
     const hour = Math.min(23, Math.max(0, Number(env.UPDATE_HOUR ?? 3) || 0));
@@ -214,19 +332,22 @@ function createRunner({ configDir, env = process.env, fetchImpl = globalThis.fet
       const day = d.toDateString();
       if (d.getHours() === hour && lastDay !== day) {
         lastDay = day;
-        checkForUpdate().then((r) => r !== 'current' && say(`update check: ${r}`), (e) => say(`update check failed: ${e.message}`));
+        checkForUpdate().then((r) => { if (r !== 'off') report(r); if (r !== 'current' && r !== 'off') say(`update check: ${r}`); }, (e) => { report(`failed: ${e.message}`); say(`update check failed: ${e.message}`); });
       }
     }, 5 * 60000);
     timer.unref();
+    pollTimer = setInterval(() => { poll().catch((e) => say(`update.json: ${e.message}`)); }, Number(env.UPDATE_POLL_MS) || 30000);
+    pollTimer.unref();
   }
 
   async function stop() {
     stopping = true;
     if (timer) clearInterval(timer);
+    if (pollTimer) clearInterval(pollTimer);
     await stopChild();
   }
 
-  return { start, stop, schedule, checkForUpdate, activeDir, readState };
+  return { start, stop, schedule, checkForUpdate, rollBackNow, poll, report, readControl, activeDir, readState };
 }
 
 if (require.main === module) {
@@ -234,11 +355,11 @@ if (require.main === module) {
   loadEnv(path.join(configDir, '.env'));
   const r = createRunner({ configDir });
   r.start();
-  if (String(process.env.AUTO_UPDATE || 'on').toLowerCase() !== 'off') {
-    r.schedule();
-    // Also check a couple of minutes after starting, so a restart picks up a release.
-    setTimeout(() => r.checkForUpdate().then((x) => log(`update check: ${x}`), (e) => log(`update check failed: ${e.message}`)), 120000).unref();
-  } else log('automatic updates are off (AUTO_UPDATE=off)');
+  r.report(null);
+  r.schedule();
+  // Also check a couple of minutes after starting, so a restart picks up a release.
+  setTimeout(() => r.checkForUpdate().then((x) => { if (x !== 'off') r.report(x); log(`update check: ${x}`); }, (e) => { r.report(`failed: ${e.message}`); log(`update check failed: ${e.message}`); }), 120000).unref();
+  if (String(process.env.AUTO_UPDATE || '').toLowerCase() === 'off') log('automatic updates are off (AUTO_UPDATE=off in the YAML)');
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => r.stop().then(() => process.exit(0)));
 }
 

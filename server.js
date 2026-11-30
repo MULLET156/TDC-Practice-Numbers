@@ -1,56 +1,73 @@
 'use strict';
 // Practice Numbers: starts the module.
 //   npm start      (or double-click start.cmd on Windows)
-// Settings come from .env next to this file, or from $TDC_CONFIG/.env (the
-// TrueNAS container's /config folder). Settings already set in the real
-// environment win. See .env.example, README.md and docs/truenas.md.
 //   node server.js --check   checks the settings and exits (used by the updater)
+//
+// Settings (lib/settings.js, CONTRACT §8): .env next to this file or in
+// $TDC_CONFIG, then the real environment, then $TDC_CONFIG/shared/module.env
+// from the Dashboard, which wins and is re-read every 30 seconds. It starts
+// even before the Dashboard has written MODULE_SECRET and GATEWAY_KEY, and
+// begins working as soon as they arrive.
 const path = require('node:path');
-const { loadEnv } = require('./lib/env');
-const { createClient } = require('./vendor/opendental-core/odclient');
+const { createSettings, sharedDirFrom } = require('./lib/settings');
+const { createSwitchableClient } = require('./lib/client');
 const { createApp, VERSION } = require('./lib/app');
 
-loadEnv(process.env.TDC_CONFIG ? path.join(process.env.TDC_CONFIG, '.env') : path.join(__dirname, '.env'));
-const env = process.env;
+const envFile = process.env.TDC_CONFIG ? path.join(process.env.TDC_CONFIG, '.env') : path.join(__dirname, '.env');
+let app = null;
+let gw = null;
+const settings = createSettings({
+  envFile,
+  sharedDir: sharedDirFrom(process.env),
+  onChange: (keys) => {
+    console.log(JSON.stringify({ time: new Date().toISOString(), event: 'settings_changed', keys }));
+    if (gw && gw.rebuild() && app) app.reconfigure();
+    else if (app && keys.includes('MODULE_SECRET')) app.reconfigure();
+  },
+});
 
-const stage = String(env.TDC_STAGE || '').trim().toLowerCase();
-const port = Number(env.PORT || 3104);
+const stage = String(settings.get('TDC_STAGE') || '').trim().toLowerCase();
+const port = Number(settings.get('PORT') || 3104);
 // CONTRACT §1: modules listen on 127.0.0.1 only; only the Dashboard reaches them.
 const host = '127.0.0.1';
-const countCodes = String(env.COUNT_CODES || 'D2740,D6058,D6065,D6010,D2950')
+const countCodes = String(settings.get('COUNT_CODES') || 'D2740,D6058,D6065,D6010,D2950')
   .split(',').map((c) => c.trim().toUpperCase()).filter((c) => /^[A-Z0-9]{1,10}$/.test(c)).slice(0, 20);
 
-let app;
 try {
-  if (!env.GATEWAY_KEY) throw new Error('GATEWAY_KEY is empty.');
-  const client = createClient({ gatewayUrl: env.GATEWAY_URL || 'http://127.0.0.1:8787', gatewayKey: env.GATEWAY_KEY });
+  if (stage !== 'design' && stage !== 'live') throw new Error('TDC_STAGE must be "design" or "live".');
+  gw = createSwitchableClient(() => ({ url: settings.get('GATEWAY_URL') || 'http://127.0.0.1:8787', key: settings.get('GATEWAY_KEY') || '' }));
   app = createApp({
-    secret: env.MODULE_SECRET,
+    secret: () => settings.get('MODULE_SECRET'),
     stage,
-    client,
-    lists: String(env.PATIENT_LISTS || 'on').toLowerCase() !== 'off',
+    client: gw.client,
+    lists: String(settings.get('PATIENT_LISTS') || 'on').toLowerCase() !== 'off',
     countCodes,
-    tz: env.TDC_TZ || 'America/Los_Angeles',
+    tz: settings.get('TDC_TZ') || 'America/Los_Angeles',
   });
 } catch (err) {
   console.error(`Practice Numbers can't start: ${err.message}`);
-  console.error('Check .env: TDC_STAGE, MODULE_SECRET (Dashboard → Settings → Modules), GATEWAY_URL and GATEWAY_KEY (the gateway\'s module-keys.txt).');
+  console.error('Check TDC_STAGE and GATEWAY_URL (in the Docker YAML or .env). See README.md.');
   process.exit(1);
 }
+
+// Which settings are in, and where from: names only, never values.
+const where = Object.fromEntries(['MODULE_SECRET', 'GATEWAY_KEY', 'GATEWAY_URL'].map((k) => [k, settings.source(k)]));
 if (process.argv.includes('--check')) {
-  console.log(`Practice Numbers ${VERSION}: settings OK (${stage} stage).`);
+  console.log(`Practice Numbers ${VERSION}: settings OK (${stage} stage). ${Object.entries(where).map(([k, v]) => `${k}: ${v}`).join(', ')}`);
   process.exit(0);
 }
 
-// Started by the TrueNAS updater (scripts/runner.js): stop if it goes away, so a
+// Started by the updater (scripts/runner.js): stop if it goes away, so a
 // leftover copy can never hold the port.
-const parent = Number(env.TDC_PARENT_PID || 0);
+const parent = Number(process.env.TDC_PARENT_PID || 0);
 if (parent) {
   setInterval(() => {
     try { process.kill(parent, 0); } catch { process.exit(0); }
   }, 5000).unref();
 }
 
+settings.watch();
 app.server.listen(port, host, () => {
   console.log(`Practice Numbers ${VERSION} (${stage} stage) listening on http://${host}:${port}/`);
+  console.log(JSON.stringify({ time: new Date().toISOString(), event: 'settings', moduleEnv: settings.hasModuleFile() ? 'found' : 'not yet', sources: where }));
 });
