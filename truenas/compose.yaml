@@ -21,7 +21,7 @@ services:
     volumes:
       # Its own folder (downloaded versions, update state). Never Open Dental data.
       - /mnt/POOL/apps/tdc-office/numbers:/config
-      # Written by the Dashboard: module.env (keys) and update.json. Read-only, as
-      # CONTRACT §10 says today. Writing version.json here needs it read-write
-      # (TDC-Office-Plan issue #79); until then the Dashboard can't show the version.
-      - /mnt/POOL/apps/tdc-office/modules/numbers:/config/shared:ro
+      # Written by the Dashboard: module.env (keys) and update.json. Read-write
+      # (CONTRACT §10): Practice Numbers writes only version.json and clears the
+      # request in update.json, never module.env.
+      - /mnt/POOL/apps/tdc-office/modules/numbers:/config/shared

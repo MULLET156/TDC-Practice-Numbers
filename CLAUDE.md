@@ -17,7 +17,7 @@ Module id `numbers`, port 3104, accent Bronze. **Read only. Owner and admin only
 
 ## Map
 - `server.js` — starts the app; `--check` checks settings. `lib/settings.js` — `.env`, then the environment, then `/config/shared/module.env` from the Dashboard (wins, re-read every 30 s; CONTRACT §8). `lib/client.js` — the gateway client, rebuilt when the key changes.
-- `scripts/runner.js` — the updater (from the Daysheet/gateway), plus the Dashboard's `update.json`/`version.json` in `/config/shared` (CONTRACT §10; read-only mount: issue TDC-Office-Plan#79); `scripts/init.js` makes the office `.env`; `scripts/build.js` the release download. `Dockerfile`, `truenas/compose.yaml`, `.github/workflows/release.yml`.
+- `scripts/runner.js` — the updater (from the Daysheet/gateway), plus the Dashboard's `update.json`/`version.json` in `/config/shared` (CONTRACT §10; that folder is read-write, the module never writes `module.env`); `scripts/init.js` makes the office `.env`; `scripts/build.js` the release download. `Dockerfile`, `truenas/compose.yaml`, `.github/workflows/release.yml`.
 - `lib/app.js` — routes, signature + role check, stage guard (every 5 min), tile, manifest, logs.
 - `lib/data.js` — every report call, the in-memory cache, totals and comparisons.
 - `lib/periods.js` — date ranges and what each is compared with. `lib/pages.js` — HTML. `lib/charts.js` — SVG charts. `lib/fmt.js` — money, %, arrows.

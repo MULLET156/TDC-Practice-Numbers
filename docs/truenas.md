@@ -42,7 +42,7 @@ services:
       UPDATE_HOUR: "3"
     volumes:
       - /mnt/POOL/apps/tdc-office/numbers:/config
-      - /mnt/POOL/apps/tdc-office/modules/numbers:/config/shared:ro
+      - /mnt/POOL/apps/tdc-office/modules/numbers:/config/shared
 ```
 
 Click **Save**. It starts even before it has its keys. Its log says `"moduleEnv":"not yet"`, and `/health` says `"settings":"waiting"`.
@@ -80,7 +80,7 @@ Nothing to do. Merging a new version into `main` on GitHub publishes a release (
 - **Update now**: checks and installs right away, even with auto-update off.
 - **Roll back**: goes back to the version before, and won't reinstall the one it left. A newer release still installs as usual.
 
-Practice Numbers checks `update.json` every 30 seconds, then clears the request and writes `version.json` (running, previous, last check, result) for the Dashboard to show. While the shared folder is mounted read-only (as in the YAML above), it does each request once and remembers it, but can't write `version.json`. TDC-Office-Plan issue #79 asks to make that folder writable.
+Practice Numbers checks `update.json` every 30 seconds, then clears the request and writes `version.json` (running, previous, last check, result) for the Dashboard to show. The shared folder is mounted read-write for this (CONTRACT §10); Practice Numbers never writes `module.env`. If it's mounted read-only by mistake, it still does each request once and remembers it, but the Dashboard won't see the version.
 
 **Settings in the YAML win over the Dashboard:** `AUTO_UPDATE: "off"` means it never updates (and ignores Update now and Roll back). `UPDATE_PIN: "0.3.0"` keeps it on that version. To roll back by hand: set the image to a version (for example `ghcr.io/mullet156/tdc-practice-numbers:0.3.0`) with `AUTO_UPDATE: "off"`, and delete the `code` folder.
 
@@ -95,5 +95,5 @@ Practice Numbers checks `update.json` every 30 seconds, then clears the request 
 | Log `"reason":"stage"`, or the page says **Numbers are paused** | The gateway's `/health` must say `"stage":"live"`; Practice Numbers' YAML says `TDC_STAGE: live`. |
 | A card says **Not available yet** | The gateway doesn't answer that report. Check the gateway is up to date (it updates itself at night). |
 | Dashboard says the module is down | The address must be `http://127.0.0.1:3104`. |
-| Log: `can't write …version.json` | The shared folder is read-only (issue #79). Updates still work. |
+| Log: `can't write …version.json` | The shared folder is mounted read-only: remove `:ro` from its volumes line. Updates still work meanwhile. |
 | Log: `update check failed` | Usually a short GitHub problem; it tries again the next night. The running version keeps working. |
