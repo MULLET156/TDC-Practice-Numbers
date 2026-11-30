@@ -28,7 +28,9 @@ The Dashboard home gets one tile, **Production MTD**: month to date against last
 - It checks every 5 minutes that the gateway's stage matches its own (`TDC_STAGE=live` in the office). If not, it shows **Numbers are paused** instead of numbers.
 - Nothing from Open Dental is written to disk. Totals stay in memory for 5 minutes; patient lists aren't kept at all.
 - Merging a new version to `main` publishes a release and the image `ghcr.io/mullet156/tdc-practice-numbers`. The office copy installs it by itself at 3 am, and goes back to the last good version if the new one doesn't start.
-- For the practice, the install is the one-file `tdc-office.yaml` (TDC-Office-Installer); `docs/truenas.md` is for running Practice Numbers on its own.
+- **To install it for the practice, use the one-file `tdc-office.yaml` in [TDC-Office-Installer](https://github.com/MULLET156/TDC-Office-Installer)**: it installs the gateway, the Dashboard and every module, with an on/off switch for each. [docs/truenas.md](docs/truenas.md) is for running Practice Numbers on its own, in the same folders.
+- Switched off in the Dashboard, it shows a friendly "switched off" page instead of numbers.
+- The office's time zone, clinic days and closed dates come from Dashboard → Settings → Office.
 
 ## Try it on your own computer (Windows, fake data)
 
@@ -62,7 +64,7 @@ The demo gateway answers only some reports with fake data, so some cards say **N
 
 **Contract check (for agents):** on the NAS, with the module running, from a copy of TDC-Dental-Dashboard:
 ```
-node scripts/check-module.js http://127.0.0.1:3104 --env /mnt/POOL/apps/tdc-office/modules/numbers/module.env
+node scripts/check-module.js http://127.0.0.1:3104 --env /mnt/<pool>/tdc-office/module-settings/numbers/module.env
 ```
 
 ## Next

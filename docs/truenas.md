@@ -16,17 +16,25 @@ Office browsers ──► Dashboard (TrueNAS)
 - Read only. Open Dental totals stay in memory for up to 5 minutes, never on disk. Lists with patient names (A/R by family, claims) load only when tapped and aren't kept at all.
 - **Every key is entered in the Dashboard** (CONTRACT §8). Nobody edits a settings file. The Dashboard writes Practice Numbers' `module.env` (its secret and gateway key). Practice Numbers checks it every 30 seconds, so a new key works within a minute, with no restart.
 
-## 1. Two folders
+## 1. The folders
 
-In TrueNAS: **Datasets**, under the suite's folder (for example `/mnt/tank/apps/tdc-office`):
+Practice Numbers uses the suite's data folder (PLAN.md, "The data folder"). At Toledo Dental Care that's **`/mnt/<pool>/tdc-office`**: its own TrueNAS dataset named `tdc-office`, preset **Apps**, with encryption on. If the Dashboard or the Daysheet is already installed, it's there.
+
+Inside it, Practice Numbers needs two folders (create them in **System → Shell** if they aren't there yet; `<pool>` is your pool's name):
+
+```sh
+sudo mkdir -p /mnt/<pool>/tdc-office/numbers /mnt/<pool>/tdc-office/module-settings/numbers
+sudo chown 568:568 /mnt/<pool>/tdc-office/numbers /mnt/<pool>/tdc-office/module-settings/numbers
+```
+
 - `numbers`: Practice Numbers' own folder (downloaded versions, update state). Never Open Dental data.
-- `modules/numbers`: the Dashboard writes Practice Numbers' keys here. If the Dashboard already runs with a `modules` folder, use its `modules/numbers`.
+- `module-settings/numbers`: the Dashboard writes Practice Numbers' keys here (`module.env`), and the Updates page talks to it (`update.json`, `version.json`).
 
-Use Dataset Preset **Apps** for both, so the apps user (568) owns them. Below, `/mnt/POOL/...` means your path.
+These are the same folders the one-file install (`tdc-office.yaml`) uses, so nothing moves when you switch to it.
 
 ## 2. Install the app
 
-**Apps → Discover Apps → ⋮ (top right) → Install via YAML**. Name it `tdc-numbers` and paste [`truenas/compose.yaml`](../truenas/compose.yaml) with the two folder paths changed:
+**Apps → Discover Apps → ⋮ (top right) → Install via YAML**. Name it `tdc-numbers` and paste [`truenas/compose.yaml`](../truenas/compose.yaml):
 
 ```yaml
 services:
@@ -41,11 +49,11 @@ services:
       GATEWAY_URL: http://127.0.0.1:8787
       UPDATE_HOUR: "3"
     volumes:
-      - /mnt/POOL/apps/tdc-office/numbers:/config
-      - /mnt/POOL/apps/tdc-office/modules/numbers:/config/shared
+      - /mnt/<pool>/tdc-office/numbers:/config
+      - /mnt/<pool>/tdc-office/module-settings/numbers:/config/shared
 ```
 
-Click **Save**. It starts even before it has its keys. Its log says `"moduleEnv":"not yet"`, and `/health` says `"settings":"waiting"`.
+Replace `<pool>` with your pool's name, then click **Save**. It starts even before it has its keys. Its log says `"moduleEnv":"not yet"`, and `/health` says `"settings":"waiting"`.
 
 ## 3. Enter the key in the Dashboard
 
@@ -68,7 +76,7 @@ answers `{"ok":true,"version":"…","contract":1}`, with no `"settings":"waiting
 The optional settings go in the YAML's `environment:` (then restart the app):
 - `COUNT_CODES`: the procedure codes counted in "Procedures I watch" on the Production page (default `D2740,D6058,D6065,D6010,D2950`).
 - `PATIENT_LISTS: "off"`: hides the A/R lists with names.
-- `TDC_TZ`: the office's time zone.
+- The office's time zone comes from Dashboard → Settings → Office (`TDC_TZ` is only a fallback for when there's no Dashboard).
 
 ## Updates
 
@@ -88,6 +96,7 @@ Practice Numbers checks `update.json` every 30 seconds, then clears the request 
 
 | What you see | What to do |
 |---|---|
+| `/health` says `"settings":"off"`, the page says **switched off** | It's switched off in the Dashboard (Settings → Modules). Switch it on; it starts working within a minute. |
 | `/health` says `"settings":"waiting"`, the page says it **doesn't have its gateway key yet** | Enter the key in Dashboard → Settings → Modules (step 3). Check the `modules/numbers` folder is mounted at `/config/shared`. |
 | Log: `Practice Numbers can't start: TDC_STAGE …` | The YAML needs `TDC_STAGE: live`. |
 | Log: `"event":"stage_failed","reason":"unreachable"` | Is the gateway app running? `curl http://127.0.0.1:8787/health` |

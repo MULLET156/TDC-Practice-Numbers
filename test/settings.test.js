@@ -79,3 +79,17 @@ test('the module starts before its keys arrive, then works without a restart', a
     assert.equal((await signedGet(port, '/', S2)).status, 200);
   } finally { app.server.closeAllConnections?.(); await new Promise((r) => app.server.close(r)); }
 });
+
+test('switched off in the Dashboard (module.env without a gateway key): a friendly page, not an error', async () => {
+  const gw = createSwitchableClient(() => ({ url: 'http://127.0.0.1:8787', key: '' }));
+  const app = createApp({ secret: () => S1, stage: 'design', client: gw.client, switchedOff: () => true, log: () => {} });
+  await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+  const port = app.server.address().port;
+  try {
+    await app.checkGateway();
+    const r = await signedGet(port, '/', S1);
+    assert.equal(r.status, 200);
+    assert.match(r.text, /switched off in the Dashboard/);
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/health`)).json()).settings, 'off');
+  } finally { app.server.closeAllConnections?.(); await new Promise((r) => app.server.close(r)); }
+});
