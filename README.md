@@ -115,7 +115,7 @@ For building and testing only. It uses the shared **demo Open Dental** (one inve
 You need **Node.js 20 or newer**: in **Command Prompt**, `node -v` should say v20 or higher. If not, install the LTS version from [nodejs.org](https://nodejs.org).
 
 1. Download **opendental-claude** and **TDC-Practice-Numbers** from GitHub (**Code → Download ZIP**, then **Extract All**).
-2. Run the gateway connected to the demo Open Dental (`opendental-demo`), as opendental-claude's README says. Until that image is out, `npm run dev` in the opendental-claude folder starts the older demo gateway on `http://127.0.0.1:8787` (fake data, test key `odg_test_numbers_key_0004`).
+2. Start the **demo Open Dental** and the gateway in front of it, from the opendental-claude folder (see its `opendental-demo/README.md`). In short: `node opendental-demo/server.js` (port 30223), then `node gateway/cli.js init C:\tdc-demo --modules numbers`, put `OD_BASE_URL=http://127.0.0.1:30223/api/v1` in `C:\tdc-demo\.env`, and `node gateway/server.js C:\tdc-demo\gateway.config.json`. The gateway's `/health` should say `"opendental":"demo"`, and `C:\tdc-demo\module-keys.txt` has the `numbers` key.
 3. In the Practice Numbers folder, copy **.env.example** to **.env**. It already has `TDC_DEMO_ONLY=on`, so Practice Numbers refuses to show anything if the gateway is ever connected to a real Open Dental. Fill in `MODULE_SECRET` (from your test Dashboard: **Settings → Modules**, id `numbers`, address `http://127.0.0.1:3104`) and `GATEWAY_KEY`.
 4. Double-click **start.cmd**. You should see `Practice Numbers … (demo only) listening on http://127.0.0.1:3104/`.
 
