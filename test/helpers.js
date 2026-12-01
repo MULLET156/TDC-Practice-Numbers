@@ -10,12 +10,12 @@ const SECRET = 'a1'.repeat(32);
 const NAMES = [['Testerson', 'Zorbelle'], ['Samplefield', 'Quixley']];
 
 /** A fake gateway client with the same interface as core/'s gateway client. */
-function fakeClient({ stage = 'design', missing = [], down = false } = {}) {
+function fakeClient({ stage = 'design', opendental, missing = [], down = false } = {}) {
   const calls = [];
   const err = (status, code) => Object.assign(new Error(code), { status, code });
   return {
     calls,
-    async health() { if (down) throw err(0, 'unreachable'); return { ok: true, stage, fake: true }; },
+    async health() { if (down) throw err(0, 'unreachable'); return opendental ? { ok: true, opendental } : { ok: true, stage, fake: stage === 'design' }; },
     async request(method, p) { calls.push(['GET', p]); return [{ ProvNum: 1, Abbr: 'DOC1', FName: 'Avery', LName: 'Doctorly' }, { ProvNum: 2, Abbr: 'HYG1', FName: 'Blake', LName: 'Hygienly' }]; },
     async runReport(name, p) {
       calls.push([name, p]);
@@ -46,7 +46,7 @@ function fakeClient({ stage = 'design', missing = [], down = false } = {}) {
 async function start(opts = {}) {
   const logs = [];
   const client = opts.client || fakeClient(opts);
-  const app = createApp({ secret: SECRET, stage: opts.appStage || 'design', client, lists: opts.lists !== false, countCodes: ['D2740'], log: (l) => logs.push(l), tileTimeoutMs: opts.tileTimeoutMs });
+  const app = createApp({ secret: SECRET, ...(opts.demoOnly !== undefined ? { demoOnly: opts.demoOnly } : { stage: opts.appStage || 'design' }), client, lists: opts.lists !== false, countCodes: ['D2740'], log: (l) => logs.push(l), tileTimeoutMs: opts.tileTimeoutMs });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   const port = app.server.address().port;
   function req(p, { roles = 'owner', sign = true, method = 'GET', time = Date.now() } = {}) {

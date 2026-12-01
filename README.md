@@ -25,7 +25,7 @@ The Dashboard home gets one tile, **Production MTD**: month to date against last
 - It reaches Open Dental only through the gateway (`127.0.0.1:8787`) with its own `numbers` key.
 - **Every key is entered in the Dashboard** (Settings → Modules). The Dashboard writes Practice Numbers' `module.env`; Practice Numbers checks it every 30 seconds, so a new key works without a restart. Nobody edits a settings file in the office.
 - Updates can be driven from the Dashboard's Updates page too (auto-update on/off, pin a version, Update now, Roll back).
-- It checks every 5 minutes that the gateway's stage matches its own (`TDC_STAGE=live` in the office). If not, it shows **Numbers are paused** instead of numbers.
+- It works with the **demo** or the **real** Open Dental, whichever the gateway is connected to (the Dashboard shows a **Demo data** badge for the demo). With `TDC_DEMO_ONLY=on` (laptops, tests) it refuses anything but the demo and shows **Numbers are paused**.
 - Nothing from Open Dental is written to disk. Totals stay in memory for 5 minutes; patient lists aren't kept at all.
 - Merging a new version to `main` publishes a release and the image `ghcr.io/mullet156/tdc-practice-numbers`. The office copy installs it by itself at 3 am, and goes back to the last good version if the new one doesn't start.
 - **To install it for the practice, use the one-file `tdc-office.yaml` in [TDC-Office-Installer](https://github.com/MULLET156/TDC-Office-Installer)**: it installs the gateway, the Dashboard and every module, with an on/off switch for each. "Run it with Docker" below is for running Practice Numbers on its own, in the same folders.
@@ -61,7 +61,6 @@ Practice Numbers is published as a **Docker image**: **`ghcr.io/mullet156/tdc-pr
 | Variable | |
 |---|---|
 | `TZ` | Time zone, for example `America/Los_Angeles` |
-| `TDC_STAGE` | `live` in the office (`design` only for fake-data testing) |
 | `GATEWAY_URL` | The gateway, `http://127.0.0.1:8787` |
 | `UPDATE_HOUR` | Hour of the nightly update check (default `3`) |
 
@@ -82,7 +81,6 @@ Practice Numbers is published as a **Docker image**: **`ghcr.io/mullet156/tdc-pr
        user: "568:568"
        environment:
          TZ: America/Los_Angeles
-         TDC_STAGE: live
          GATEWAY_URL: http://127.0.0.1:8787
          UPDATE_HOUR: "3"
        volumes:
@@ -103,24 +101,22 @@ Practice Numbers is published as a **Docker image**: **`ghcr.io/mullet156/tdc-pr
 3. **Check it:** **Apps →** your app **→ Logs** shows it starting. In **System → Shell**, `curl http://127.0.0.1:3104/health` answers `{"ok":true,…}`.
 4. In the Dental Dashboard, go to **Settings → Modules** and switch Practice Numbers on (address `http://127.0.0.1:3104`). The Dashboard writes its keys, and Practice Numbers picks them up within 30 seconds. Nobody edits a settings file.
 
-Every step, with screenshots: **[docs/truenas.md](docs/truenas.md)**.
+What to expect and troubleshooting: **[docs/truenas.md](docs/truenas.md)**.
 
 ### Updates
 
 Each container checks GitHub for a new release every night (`UPDATE_HOUR`, default 3 am). It checks the download, switches to it, and goes back to the last good version by itself if the new one doesn't start. In the suite, **Dashboard → Settings → Updates** can switch automatic updates off, pin a version, update now or roll back. To pin by hand, change `:latest` to a version, for example `:1.2.3`.
 
-## Try it on your own computer (Windows, fake data)
+## Try it on your own computer (Windows, demo data)
 
-For building and testing only. It uses the demo gateway's **fake** data, never the office database.
+For building and testing only. It uses the shared **demo Open Dental** (one invented practice), never the office database.
 
 You need **Node.js 20 or newer**: in **Command Prompt**, `node -v` should say v20 or higher. If not, install the LTS version from [nodejs.org](https://nodejs.org).
 
 1. Download **opendental-claude** and **TDC-Practice-Numbers** from GitHub (**Code → Download ZIP**, then **Extract All**).
-2. In the opendental-claude folder, open Command Prompt and run `npm run dev`. That's the demo gateway on `http://127.0.0.1:8787`.
-3. In the Practice Numbers folder, copy **.env.example** to **.env** and fill in `MODULE_SECRET` (from your test Dashboard: **Settings → Modules → Add a module**, id `numbers`, address `http://127.0.0.1:3104`) and `GATEWAY_KEY=odg_test_numbers_key_0004`.
-4. Double-click **start.cmd**. You should see `Practice Numbers … (design stage) listening on http://127.0.0.1:3104/`.
-
-The demo gateway answers only some reports with fake data, so some cards say **Not available yet** there.
+2. Run the gateway connected to the demo Open Dental (`opendental-demo`), as opendental-claude's README says. Until that image is out, `npm run dev` in the opendental-claude folder starts the older demo gateway on `http://127.0.0.1:8787` (fake data, test key `odg_test_numbers_key_0004`).
+3. In the Practice Numbers folder, copy **.env.example** to **.env**. It already has `TDC_DEMO_ONLY=on`, so Practice Numbers refuses to show anything if the gateway is ever connected to a real Open Dental. Fill in `MODULE_SECRET` (from your test Dashboard: **Settings → Modules**, id `numbers`, address `http://127.0.0.1:3104`) and `GATEWAY_KEY`.
+4. Double-click **start.cmd**. You should see `Practice Numbers … (demo only) listening on http://127.0.0.1:3104/`.
 
 ## How to test
 
@@ -128,7 +124,7 @@ The demo gateway answers only some reports with fake data, so some cards say **N
 
 **In the office, after installing it ("Run it with Docker"):**
 
-1. After entering the key in the Dashboard, the app log has a line with `"event":"stage_ok"`, `"stage":"live"` and `"key_ok":true` within a minute.
+1. After switching it on in the Dashboard, the app log has a line with `"event":"opendental_ok"`, `"opendental":"real"` (or `"demo"`) and `"key_ok":true` within a minute.
 2. In **System → Shell**: `curl http://127.0.0.1:3104/health` answers `{"ok":true,…}`.
 3. Log in to the Dashboard as an owner. Open **Practice Numbers**. You should see four big tabs: At a glance, Production, Collections, A/R.
 4. **At a glance:** the number cards show this month so far, each with an arrow line "vs Oct 1 – 17" and "vs last year". Check one number against Open Dental (for example **Reports → Production and Income** for the same dates).

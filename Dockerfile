@@ -9,7 +9,7 @@
 # UPDATE_PIN=x.y.z in the YAML win over the Dashboard.
 #
 #   docker run -d --name numbers --network host --restart unless-stopped \\
-#     -e TDC_STAGE=live -v /srv/numbers:/config -v /srv/modules/numbers:/config/shared:ro \\
+#     -v /srv/numbers:/config -v /srv/modules/numbers:/config/shared:ro \\
 #     ghcr.io/mullet156/tdc-practice-numbers
 #
 # See docs/truenas.md. Same pattern as the gateway and the Daysheet.
