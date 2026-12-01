@@ -8,6 +8,7 @@ The owner's view of how Toledo Dental Care is doing: production, collections, A/
 |---|---|
 | **At a glance** | Gross production, collections, net production, adjustments and write-offs, new patients and the collection rate, each compared with the period before and with last year (green arrow = good news, red = worth a look). Then the rest of this month: what's scheduled from tomorrow to month end, and "done plus scheduled" against all of last month. A 13-month production chart. |
 | **Production** | By provider, by day (by week or month for long ranges) and by procedure code, plus a short list of codes you watch (crowns, implants…). |
+| **Per doctor day** | Production per doctor day: production on the days a doctor worked, divided by those days. Hygiene-only days are a separate number. By month against the same month a year earlier, by week against the same week a year earlier (52 weeks back, so Thanksgiving week lines up), and by weekday. At a glance shows it too, with where the month will land at this pace. |
 | **Collections** | Patient and insurance payments, by provider, and the collection rate (collections ÷ net production). |
 | **A/R** | Aging (0–30, 31–60, 61–90, over 90 days), outstanding claims by how long they've been out, and unsent claims. Lists with patient names open only when you tap a button, and are never saved. |
 

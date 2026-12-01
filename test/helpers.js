@@ -16,7 +16,7 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
   return {
     calls,
     async health() { if (down) throw err(0, 'unreachable'); return opendental ? { ok: true, opendental } : { ok: true, stage, fake: stage === 'design' }; },
-    async request(method, p) { calls.push(['GET', p]); return [{ ProvNum: 1, Abbr: 'DOC1', FName: 'Avery', LName: 'Doctorly' }, { ProvNum: 2, Abbr: 'HYG1', FName: 'Blake', LName: 'Hygienly' }]; },
+    async request(method, p) { calls.push(['GET', p]); return [{ ProvNum: 1, Abbr: 'DOC1', FName: 'Avery', LName: 'Doctorly' }, { ProvNum: 2, Abbr: 'HYG1', FName: 'Blake', LName: 'Hygienly', IsSecondary: 1 }]; },
     async runReport(name, p) {
       calls.push([name, p]);
       if (down) throw err(0, 'unreachable');
@@ -29,7 +29,11 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
         case 'patient_payments_by_provider': return { rows: [{ ProvNum: 1, PatientPayments: 400 * days, SplitCount: days }] };
         case 'insurance_payments_by_provider': return { rows: [{ ProvNum: 1, InsurancePayments: 600 * days }, { ProvNum: 2, InsurancePayments: 150 * days }] };
         case 'new_patients': return { rows: [{ NewPatients: days }] };
-        case 'production_by_day': return { rows: [{ ProcDate: p.from, GrossProduction: 1300, ProcCount: 7 }, { ProcDate: p.to, GrossProduction: 900, ProcCount: 5 }] };
+        case 'production_by_day':
+          // The first day the doctor worked; the last day was hygiene only.
+          if (Number(p.provider) === 1) return { rows: [{ ProcDate: p.from, GrossProduction: 1000, ProcCount: 4 }] };
+          if (Number(p.provider) === 2) return { rows: [{ ProcDate: p.from, GrossProduction: 300, ProcCount: 3 }, { ProcDate: p.to, GrossProduction: 900, ProcCount: 5 }] };
+          return { rows: [{ ProcDate: p.from, GrossProduction: 1300, ProcCount: 7 }, ...(p.to !== p.from ? [{ ProcDate: p.to, GrossProduction: 900, ProcCount: 5 }] : [])] };
         case 'production_by_code': return { rows: [{ ProcCode: 'D2740', Descript: 'Crown - porcelain/ceramic', Qty: 2, Production: 2500 }] };
         case 'procedure_counts': return { rows: [{ ProcDate: p.from, ProcCode: 'D2740', Descript: 'Crown', Qty: 2 }] };
         case 'scheduled_production': return { rows: [{ AptDate: p.from, ProvNum: 1, Appointments: 5, ScheduledProduction: 2400 }] };

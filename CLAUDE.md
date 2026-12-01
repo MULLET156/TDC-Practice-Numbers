@@ -22,6 +22,7 @@ Module id `numbers`, port 3104, accent Bronze. **Read only. Owner and admin only
 - `scripts/runner.js` — the updater (from the Daysheet/gateway), plus the Dashboard's `update.json`/`version.json` in `/config/shared` (CONTRACT §10; that folder is read-write, the module never writes `module.env`); `scripts/init.js` makes the office `.env`; `scripts/build.js` the release download. `Dockerfile`, `truenas/compose.yaml`, `.github/workflows/release.yml`.
 - `lib/app.js` — routes, signature + role check, demo/real check (CONTRACT §1, every 5 min; old `TDC_STAGE` accepted), tile, manifest, logs.
 - `lib/data.js` — every report call, the in-memory cache, totals and comparisons.
+- `lib/workdays.js` — per doctor day (Ryan, 2026-11-30): a doctor day = a day any non-hygienist provider (Open Dental IsSecondary off) completed production; hygiene-only days separate. `data.dayStats` = `production_by_day` for the office + one per doctor.
 - `lib/periods.js` — date ranges and what each is compared with. `lib/pages.js` — HTML. `lib/charts.js` — SVG charts. `lib/fmt.js` — money, %, arrows.
 - `public/numbers.js` — Chart/Table switch, range picker, patient lists. `public/numbers.css`.
 - `test/` — `node --test` with a made-up gateway (`test/helpers.js`).
