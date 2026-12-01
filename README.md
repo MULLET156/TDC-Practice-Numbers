@@ -1,3 +1,5 @@
+<p><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MULLET156/TDC-Office-Plan/main/brand/suite/logo-horizontal-dark.svg"><img src="https://raw.githubusercontent.com/MULLET156/TDC-Office-Plan/main/brand/suite/logo-horizontal.svg" alt="Dental Office Suite" height="56"></picture></p>
+
 # Practice Numbers
 
 The owner's view of how Toledo Dental Care is doing: production, collections, A/R and trends, straight from Open Dental. It's one module of the TDC Office suite and opens inside the Dental Dashboard at `/m/numbers/`. **Owners and admins only. It never changes anything in Open Dental.**
