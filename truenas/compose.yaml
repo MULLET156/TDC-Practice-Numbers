@@ -2,7 +2,7 @@
 # one-file tdc-office.yaml in TDC-Office-Installer (CONTRACT §10).
 # TrueNAS: Apps -> Discover Apps -> ⋮ -> Install via YAML. Name it tdc-numbers.
 # Replace <pool> with your pool's name in the two volumes lines (the folders are
-# PLAN.md's data folder, ${TDC_DATA} = /mnt/<pool>/tdc-office). See docs/truenas.md.
+# PLAN.md's data folder, ${TDC_DATA} = /mnt/<pool>/dental-office-suite). See docs/truenas.md.
 services:
   tdc-numbers:
     image: ghcr.io/mullet156/tdc-practice-numbers:latest
@@ -20,8 +20,8 @@ services:
       # UPDATE_PIN: "0.3.0"    stay on this version
     volumes:
       # Its own folder (downloaded versions, update state). Never Open Dental data.
-      - /mnt/<pool>/tdc-office/numbers:/config
+      - /mnt/<pool>/dental-office-suite/numbers:/config
       # Written by the Dashboard: module.env (keys) and update.json. Read-write
       # (CONTRACT §10): Practice Numbers writes only version.json and clears the
       # request in update.json, never module.env.
-      - /mnt/<pool>/tdc-office/module-settings/numbers:/config/shared
+      - /mnt/<pool>/dental-office-suite/module-settings/numbers:/config/shared
