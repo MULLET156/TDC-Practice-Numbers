@@ -147,4 +147,6 @@ node scripts/check-module.js http://127.0.0.1:3104 --env /mnt/<pool>/dental-offi
 
 ## Next
 
+## License
 
+Copyright © 2026 Ryan A. Millet. **All rights reserved.** The code is public so it can be read, but it may not be copied, changed, sold or used without written permission. See [LICENSE](LICENSE).
