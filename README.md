@@ -19,7 +19,7 @@ The Dashboard home gets one tile, **Production MTD**: month to date against last
 
 ## Where it runs
 
-**In the office, on the TrueNAS box**, next to the gateway and the Dashboard, with the real Open Dental (PLAN.md, "Where it runs"). It's a container that updates itself from GitHub releases. **Step-by-step setup: [docs/truenas.md](docs/truenas.md).**
+**In the office, in Docker** (the TrueNAS box at TDC), next to the gateway and the Dashboard, with the real Open Dental (PLAN.md, "Where it runs"). It's a Docker image that updates itself from GitHub releases. **Setup: "Run it with Docker" below.**
 
 - It listens only on the NAS itself (`127.0.0.1:3104`) and answers only requests signed by the Dashboard.
 - It reaches Open Dental only through the gateway (`127.0.0.1:8787`) with its own `numbers` key.
@@ -28,9 +28,86 @@ The Dashboard home gets one tile, **Production MTD**: month to date against last
 - It checks every 5 minutes that the gateway's stage matches its own (`TDC_STAGE=live` in the office). If not, it shows **Numbers are paused** instead of numbers.
 - Nothing from Open Dental is written to disk. Totals stay in memory for 5 minutes; patient lists aren't kept at all.
 - Merging a new version to `main` publishes a release and the image `ghcr.io/mullet156/tdc-practice-numbers`. The office copy installs it by itself at 3 am, and goes back to the last good version if the new one doesn't start.
-- **To install it for the practice, use the one-file `tdc-office.yaml` in [TDC-Office-Installer](https://github.com/MULLET156/TDC-Office-Installer)**: it installs the gateway, the Dashboard and every module, with an on/off switch for each. [docs/truenas.md](docs/truenas.md) is for running Practice Numbers on its own, in the same folders.
+- **To install it for the practice, use the one-file `tdc-office.yaml` in [TDC-Office-Installer](https://github.com/MULLET156/TDC-Office-Installer)**: it installs the gateway, the Dashboard and every module, with an on/off switch for each. "Run it with Docker" below is for running Practice Numbers on its own, in the same folders.
 - Switched off in the Dashboard, it shows a friendly "switched off" page instead of numbers.
 - The office's time zone, clinic days and closed dates come from Dashboard → Settings → Office.
+
+## Run it with Docker
+
+Practice Numbers is published as a **Docker image**: **`ghcr.io/mullet156/tdc-practice-numbers`**. It's public, tagged `latest` and with each version (for example `:1.2.3`). It runs on any machine with Docker:
+- a Linux server;
+- a NAS (TrueNAS SCALE, Synology, Unraid and others);
+- Docker Desktop on Windows or Mac, for trying it out.
+
+> **For a practice, use the one-file install.** `tdc-office.yaml` in [TDC-Office-Installer](https://github.com/MULLET156/TDC-Office-Installer) runs the gateway, the Dental Dashboard and every module together, with an on/off switch for each module in the Dashboard. The steps below run Practice Numbers on its own, in the same folders, so it can join the one-file install later without moving anything.
+
+### What it needs
+
+| | |
+|---|---|
+| Image | `ghcr.io/mullet156/tdc-practice-numbers:latest` |
+| Network | `network_mode: host`. It listens only on `127.0.0.1:3104`; owners and admins reach it through the Dental Dashboard. |
+| User | `568:568`, which must own its folders |
+
+**Folders** (`${TDC_DATA}` is the one data folder for the whole suite):
+
+| On the host | In the container | What's in it |
+|---|---|---|
+| `${TDC_DATA}/numbers` | `/config` | Its own files (no Open Dental data is ever stored) |
+| `${TDC_DATA}/module-settings/numbers` | `/config/shared` | Its keys (`module.env`, written by the Dashboard), `update.json`, `version.json` |
+
+**Settings** (environment variables):
+
+| Variable | |
+|---|---|
+| `TZ` | Time zone, for example `America/Los_Angeles` |
+| `TDC_STAGE` | `live` in the office (`design` only for fake-data testing) |
+| `GATEWAY_URL` | The gateway, `http://127.0.0.1:8787` |
+| `UPDATE_HOUR` | Hour of the nightly update check (default `3`) |
+
+### With Docker Compose (any machine)
+
+1. Pick the data folder for the suite, for example `/srv/tdc-office`. Create Practice Numbers's folders and give them to user 568:
+   ```bash
+   sudo mkdir -p /srv/tdc-office/module-settings/numbers /srv/tdc-office/numbers
+   sudo chown -R 568:568 /srv/tdc-office
+   ```
+2. Save this as `compose.yaml`. It's the same as [`truenas/compose.yaml`](truenas/compose.yaml), with a different folder:
+   ```yaml
+   services:
+     tdc-numbers:
+       image: ghcr.io/mullet156/tdc-practice-numbers:latest
+       restart: unless-stopped
+       network_mode: host
+       user: "568:568"
+       environment:
+         TZ: America/Los_Angeles
+         TDC_STAGE: live
+         GATEWAY_URL: http://127.0.0.1:8787
+         UPDATE_HOUR: "3"
+       volumes:
+         - /srv/tdc-office/numbers:/config
+         - /srv/tdc-office/module-settings/numbers:/config/shared
+   ```
+3. Start it: `docker compose up -d`.
+4. Check it: `curl http://127.0.0.1:3104/health` should answer `{"ok":true,…}`. If it doesn't, `docker compose logs` shows why.
+5. In the Dental Dashboard, go to **Settings → Modules** and switch Practice Numbers on (address `http://127.0.0.1:3104`). The Dashboard writes its keys, and Practice Numbers picks them up within 30 seconds. Nobody edits a settings file.
+
+**Docker Desktop (Windows or Mac):** turn on host networking first (**Settings → Resources → Network → Enable host networking**), and use a folder like `C:\tdc-office` instead of `/srv/tdc-office`. This is good for trying it out. For the office, use a Linux Docker host or NAS, or wait for the Windows install.
+
+### On TrueNAS SCALE
+
+1. **Once for the whole suite:** create a dataset named `tdc-office` with preset **Apps** and **Encryption: Key** (Datasets → Add Dataset). Its path is `/mnt/<pool>/tdc-office`.
+   Then, in **System → Shell**, create this part's folders and give them to the apps user: the same `mkdir` and `chown` lines as in step 1 of the Docker Compose steps, with `/mnt/<pool>/tdc-office` in place of `/srv/tdc-office`. If you skip this, Docker creates the folders owned by the wrong user and the app can't save anything.
+2. **Apps → Discover Apps → ⋮ → Install via YAML.** Name the app, then paste [`truenas/compose.yaml`](truenas/compose.yaml) with `<pool>` replaced by your pool's name. Click **Save**.
+3. **Check it:** **Apps →** your app **→ Logs** shows it starting. In **System → Shell**, `curl http://127.0.0.1:3104/health` answers `{"ok":true,…}`.
+4. In the Dental Dashboard, go to **Settings → Modules** and switch Practice Numbers on (address `http://127.0.0.1:3104`). The Dashboard writes its keys, and Practice Numbers picks them up within 30 seconds. Nobody edits a settings file.
+
+Every step, with screenshots: **[docs/truenas.md](docs/truenas.md)**.
+
+### Updates
+
+Each container checks GitHub for a new release every night (`UPDATE_HOUR`, default 3 am). It checks the download, switches to it, and goes back to the last good version by itself if the new one doesn't start. In the suite, **Dashboard → Settings → Updates** can switch automatic updates off, pin a version, update now or roll back. To pin by hand, change `:latest` to a version, for example `:1.2.3`.
 
 ## Try it on your own computer (Windows, fake data)
 
@@ -49,7 +126,7 @@ The demo gateway answers only some reports with fake data, so some cards say **N
 
 **The automatic tests** (made-up data only): in the folder, open Command Prompt and run `npm test`. The summary should say `fail 0`.
 
-**In the office, after [docs/truenas.md](docs/truenas.md):**
+**In the office, after installing it ("Run it with Docker"):**
 
 1. After entering the key in the Dashboard, the app log has a line with `"event":"stage_ok"`, `"stage":"live"` and `"key_ok":true` within a minute.
 2. In **System → Shell**: `curl http://127.0.0.1:3104/health` answers `{"ok":true,…}`.
