@@ -43,7 +43,7 @@ test('owner and admin only', async () => {
 test('every page renders with the shared look, no inline scripts, and no patients', async () => {
   const s = await start();
   try {
-    for (const p of ['/', '/production', '/collections', '/ar', '/?range=ytd', '/production?range=custom&from=2026-01-01&to=2026-03-31', '/ar?range=lm']) {
+    for (const p of ['/', '/production', '/per-day', '/per-day?range=ytd', '/collections', '/ar', '/?range=ytd', '/production?range=custom&from=2026-01-01&to=2026-03-31', '/ar?range=lm']) {
       const r = await s.req(p);
       assert.equal(r.status, 200, p);
       assert.match(r.text, /<link rel="stylesheet" href="\/shared\/tdc\.css">/);
@@ -158,7 +158,7 @@ test('nothing from Open Dental is written to disk', async () => {
   const list = () => fs.readdirSync(root, { recursive: true }).filter((f) => !String(f).startsWith('.git')).sort().join('\n');
   const before = list();
   const s = await start();
-  try { for (const p of ['/', '/production', '/collections', '/ar', '/api/list/families']) await s.req(p); } finally { await s.close(); }
+  try { for (const p of ['/', '/production', '/per-day', '/per-day?range=ytd', '/collections', '/ar', '/api/list/families']) await s.req(p); } finally { await s.close(); }
   assert.equal(list(), before);
 });
 

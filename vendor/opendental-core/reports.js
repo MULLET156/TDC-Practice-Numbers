@@ -207,6 +207,7 @@ function xrayRow(r) {
 const REPORTS = {
   production_by_provider: {
     category: "production",
+    columns: ["ProvNum", "GrossProduction", "ProcCount"],
     description: "Gross production (completed procedures) per provider for a date range.",
     params: { from: { type: "date", required: true }, to: { type: "date", required: true }, clinic: { type: "id" } },
     sql: (p) => `SELECT pl.ProvNum, ROUND(SUM(${PROD}), 2) AS GrossProduction, COUNT(*) AS ProcCount
@@ -217,6 +218,7 @@ GROUP BY pl.ProvNum ORDER BY GrossProduction DESC`,
 
   production_by_day: {
     category: "production",
+    columns: ["ProcDate", "GrossProduction", "ProcCount"],
     description: "Gross production per day for a date range (optionally one provider).",
     params: { from: { type: "date", required: true }, to: { type: "date", required: true }, provider: { type: "id" }, clinic: { type: "id" } },
     sql: (p) => `SELECT pl.ProcDate, ROUND(SUM(${PROD}), 2) AS GrossProduction, COUNT(*) AS ProcCount
@@ -227,6 +229,7 @@ GROUP BY pl.ProcDate ORDER BY pl.ProcDate`,
 
   production_by_code: {
     category: "production",
+    columns: ["ProcCode", "Descript", "Qty", "Production"],
     description: "What drove production: completed procedures by code, highest first.",
     params: { from: { type: "date", required: true }, to: { type: "date", required: true }, limit: { type: "int", default: 25 } },
     sql: (p) => `SELECT pc.ProcCode, pc.Descript, COUNT(*) AS Qty, ROUND(SUM(${PROD}), 2) AS Production
@@ -235,8 +238,20 @@ WHERE pl.ProcStatus = 2 AND pl.ProcDate BETWEEN ${p.from} AND ${p.to}
 GROUP BY pc.ProcCode, pc.Descript ORDER BY Production DESC LIMIT ${Math.min(Math.max(Number(p.limit), 1), 500)}`,
   },
 
+  production_by_month: {
+    category: "production",
+    description: "Gross production per month (yyyy-MM) and provider, for trend charts. Covers whole days from 'from' to 'to'.",
+    columns: ["Month", "ProvNum", "GrossProduction", "ProcCount"],
+    params: { from: { type: "date", required: true }, to: { type: "date", required: true }, provider: { type: "id" }, clinic: { type: "id" } },
+    sql: (p) => `SELECT DATE_FORMAT(pl.ProcDate, '%Y-%m') AS Month, pl.ProvNum, ROUND(SUM(${PROD}), 2) AS GrossProduction, COUNT(*) AS ProcCount
+FROM procedurelog pl
+WHERE pl.ProcStatus = 2 AND pl.ProcDate BETWEEN ${p.from} AND ${p.to}${and(p.provider && `pl.ProvNum = ${p.provider}`)}${and(p.clinic && `pl.ClinicNum = ${p.clinic}`)}
+GROUP BY DATE_FORMAT(pl.ProcDate, '%Y-%m'), pl.ProvNum ORDER BY Month, pl.ProvNum`,
+  },
+
   procedure_counts: {
     category: "production",
+    columns: ["ProcDate", "ProcCode", "Descript", "Qty"],
     description:
       "Count of completed procedures for specific codes in a date range, by day. Useful for supply usage (e.g. crowns milled per week).",
     params: { from: { type: "date", required: true }, to: { type: "date", required: true }, codes: { type: "codes", required: true } },
@@ -248,6 +263,7 @@ GROUP BY pl.ProcDate, pc.ProcCode, pc.Descript ORDER BY pl.ProcDate, pc.ProcCode
 
   adjustments_by_provider: {
     category: "production",
+    columns: ["ProvNum", "Adjustments", "AdjCount"],
     description: "Adjustments (discounts are negative) per provider for a date range.",
     params: { from: { type: "date", required: true }, to: { type: "date", required: true } },
     sql: (p) => `SELECT a.ProvNum, ROUND(SUM(a.AdjAmt), 2) AS Adjustments, COUNT(*) AS AdjCount
@@ -256,6 +272,7 @@ FROM adjustment a WHERE a.AdjDate BETWEEN ${p.from} AND ${p.to} GROUP BY a.ProvN
 
   writeoffs_by_provider: {
     category: "production",
+    columns: ["ProvNum", "WriteOffs"],
     description: "Insurance write-offs per provider. basis=procedure dates by procedure date (default), payment by payment date.",
     params: {
       from: { type: "date", required: true },
@@ -270,6 +287,7 @@ GROUP BY cp.ProvNum`,
 
   patient_payments_by_provider: {
     category: "collections",
+    columns: ["ProvNum", "PatientPayments", "SplitCount"],
     description: "Patient payments (pay splits) per provider by payment date.",
     params: { from: { type: "date", required: true }, to: { type: "date", required: true } },
     sql: (p) => `SELECT ps.ProvNum, ROUND(SUM(ps.SplitAmt), 2) AS PatientPayments, COUNT(*) AS SplitCount
@@ -278,14 +296,29 @@ FROM paysplit ps WHERE ps.DatePay BETWEEN ${p.from} AND ${p.to} GROUP BY ps.Prov
 
   insurance_payments_by_provider: {
     category: "collections",
+    columns: ["ProvNum", "InsurancePayments"],
     description: "Insurance payments per provider by payment date.",
     params: { from: { type: "date", required: true }, to: { type: "date", required: true } },
     sql: (p) => `SELECT cp.ProvNum, ROUND(SUM(cp.InsPayAmt), 2) AS InsurancePayments
 FROM claimproc cp WHERE cp.Status IN (1, 4, 7) AND cp.DateCP BETWEEN ${p.from} AND ${p.to} GROUP BY cp.ProvNum`,
   },
 
+  collections_by_month: {
+    category: "collections",
+    description: "Patient and insurance payments per month (yyyy-MM) by payment date, office-wide, for trend charts.",
+    columns: ["Month", "PatientPayments", "InsurancePayments", "TotalCollections"],
+    params: { from: { type: "date", required: true }, to: { type: "date", required: true } },
+    sql: (p) => `SELECT x.Month, ROUND(SUM(x.Pat), 2) AS PatientPayments, ROUND(SUM(x.Ins), 2) AS InsurancePayments, ROUND(SUM(x.Pat + x.Ins), 2) AS TotalCollections
+FROM (
+SELECT DATE_FORMAT(ps.DatePay, '%Y-%m') AS Month, ps.SplitAmt AS Pat, 0 AS Ins FROM paysplit ps WHERE ps.DatePay BETWEEN ${p.from} AND ${p.to}
+UNION ALL
+SELECT DATE_FORMAT(cp.DateCP, '%Y-%m') AS Month, 0 AS Pat, cp.InsPayAmt AS Ins FROM claimproc cp WHERE cp.Status IN (1, 4, 7) AND cp.DateCP BETWEEN ${p.from} AND ${p.to}
+) x GROUP BY x.Month ORDER BY x.Month`,
+  },
+
   scheduled_production: {
     category: "schedule",
+    columns: ["AptDate", "ProvNum", "Appointments", "ScheduledProduction"],
     description: "Scheduled production per day and provider (procedures attached to scheduled appointments).",
     params: { from: { type: "date", required: true }, to: { type: "date", required: true } },
     sql: (p) => `SELECT DATE(ap.AptDateTime) AS AptDate, ap.ProvNum, COUNT(DISTINCT ap.AptNum) AS Appointments,
@@ -297,6 +330,7 @@ GROUP BY DATE(ap.AptDateTime), ap.ProvNum ORDER BY AptDate, ap.ProvNum`,
 
   new_patients: {
     category: "production",
+    columns: ["NewPatients"],
     description: "Count of new patients (first visit) in a date range.",
     params: { from: { type: "date", required: true }, to: { type: "date", required: true } },
     sql: (p) => `SELECT COUNT(*) AS NewPatients FROM patient p
@@ -305,6 +339,7 @@ WHERE p.DateFirstVisit BETWEEN ${p.from} AND ${p.to} AND p.PatStatus IN (0, 2)`,
 
   ar_aging: {
     category: "billing",
+    columns: ["PatNum", "LName", "FName", "Bal_0_30", "Bal_31_60", "Bal_61_90", "BalOver90", "InsEst", "BalTotal", "PatPortion"],
     description: "A/R aging by guarantor (largest balances first), or one family with guarantor=PatNum. Uses Open Dental's stored aging.",
     params: { guarantor: { type: "id" }, min_balance: { type: "money" }, limit: { type: "int", default: 200 } },
     sql: (p) => `SELECT p.PatNum, p.LName, p.FName, p.Bal_0_30, p.Bal_31_60, p.Bal_61_90, p.BalOver90,
@@ -316,6 +351,7 @@ ORDER BY p.BalTotal DESC LIMIT ${Math.min(Math.max(Number(p.limit), 1), 5000)}`,
 
   ar_aging_totals: {
     category: "billing",
+    columns: ["Bal_0_30", "Bal_31_60", "Bal_61_90", "BalOver90", "InsEst", "BalTotal", "CreditBalances"],
     description: "Office-wide A/R aging bucket totals.",
     params: {},
     sql: () => `SELECT ROUND(SUM(p.Bal_0_30), 2) AS Bal_0_30, ROUND(SUM(p.Bal_31_60), 2) AS Bal_31_60,
@@ -327,6 +363,7 @@ FROM patient p WHERE p.Guarantor = p.PatNum AND p.PatStatus <> 4`,
 
   outstanding_claims: {
     category: "billing",
+    columns: ["ClaimNum", "PatNum", "LName", "FName", "CarrierName", "DateService", "DateSent", "DaysOut", "ClaimFee", "InsPayEst", "ClaimType"],
     description: "Insurance claims sent but not received, oldest first. min_days filters by days since sent.",
     params: { min_days: { type: "int", default: 0 }, limit: { type: "int", default: 300 } },
     sql: (p) => `SELECT c.ClaimNum, c.PatNum, p.LName, p.FName, ca.CarrierName, c.DateService, c.DateSent,
@@ -341,6 +378,7 @@ ORDER BY DaysOut DESC LIMIT ${Math.min(Math.max(Number(p.limit), 1), 5000)}`,
 
   unsent_claims: {
     category: "billing",
+    columns: ["ClaimNum", "PatNum", "LName", "FName", "CarrierName", "DateService", "ClaimStatus", "ClaimFee", "ClaimType"],
     description: "Claims unsent, waiting to send, or on hold.",
     params: {},
     sql: () => `SELECT c.ClaimNum, c.PatNum, p.LName, p.FName, ca.CarrierName, c.DateService, c.ClaimStatus, c.ClaimFee, c.ClaimType
@@ -586,7 +624,7 @@ LEFT JOIN carrier ca ON ca.CarrierNum = ip.CarrierNum`;
     description:
       "ESTIMATE of each patient's primary dental plan for the current benefit year: annual maximum, insurance used so far (paid plus pending estimates) and remaining. Based on what's recorded in Open Dental, not a live check with the insurer.",
     params: { patients: { type: "ids" }, carrier: { type: "id" }, min_remaining: { type: "money" }, limit: { type: "int", default: 2000 } },
-    columns: ["PatNum", "LName", "FName", "Carrier", "Remaining", "IsEstimate", "AsOf"],
+    columns: ["PatNum", "LName", "FName", "Carrier", "BenefitYearStart", "AnnualMax", "Used", "Remaining", "IsEstimate", "AsOf"],
     sql: (p) => `SELECT t.PatNum, t.LName, t.FName, t.Carrier, t.GroupName, t.BenefitYearStart, t.AnnualMax,
   (SELECT ROUND(IFNULL(SUM(CASE WHEN cp.Status = 0 THEN cp.InsPayEst ELSE cp.InsPayAmt END), 0), 2) FROM claimproc cp
     WHERE cp.PatNum = t.PatNum AND cp.InsSubNum = t.InsSubNum AND cp.Status IN (0, 1, 3, 4, 9)
@@ -632,9 +670,10 @@ ORDER BY t.LName, t.FName, t.PatNum LIMIT ${cap(p.limit)}`,
     description:
       "One day's appointments (scheduled and complete; broken too with include_broken=true) with patient, provider, hygienist, operatory, confirmation, length and procedures.",
     params: { date: { type: "date", required: true }, provider: { type: "id" }, op: { type: "id" }, include_broken: { type: enumType("true", "false"), default: "false" } },
-    columns: ["AptNum", "AptDateTime", "Time", "Minutes", "Status", "PatNum", "LName", "FName", "Preferred", "Provider", "Hygienist", "OpName", "IsHygiene", "IsNewPatient", "Confirmed", "Procedures"],
+    columns: ["AptNum", "AptDateTime", "Time", "Minutes", "Status", "PatNum", "LName", "FName", "Preferred", "Age", "ProvNum", "Provider", "ProvHyg", "Hygienist", "OpNum", "OpName", "OpOrder", "IsHygiene", "IsNewPatient", "Confirmed", "Procedures", "ProcDescript", "ScheduledFee"],
     sql: (p) => `SELECT a.AptNum, a.AptDateTime, LENGTH(a.Pattern) * 5 AS Minutes, a.AptStatus, a.PatNum, p.LName, p.FName, p.Preferred,
-  a.ProvNum, pr.Abbr AS Provider, a.ProvHyg, ph.Abbr AS Hygienist, a.Op AS OpNum, o.OpName, a.IsHygiene, a.IsNewPatient,
+  IF(p.Birthdate < '1880-01-01', NULL, TIMESTAMPDIFF(YEAR, p.Birthdate, DATE(a.AptDateTime))) AS Age,
+  a.ProvNum, pr.Abbr AS Provider, a.ProvHyg, ph.Abbr AS Hygienist, a.Op AS OpNum, o.OpName, o.ItemOrder AS OpOrder, a.ProcDescript, a.IsHygiene, a.IsNewPatient,
   IFNULL(dc.ItemName, '') AS Confirmed,
   (SELECT GROUP_CONCAT(CONCAT(pc.ProcCode, IF(pl.ToothNum <> '', CONCAT(' #', pl.ToothNum), ''), IF(pl.Surf <> '', CONCAT(' ', pl.Surf), '')) ORDER BY pl.ProcNum SEPARATOR ', ')
     FROM procedurelog pl JOIN procedurecode pc ON pc.CodeNum = pl.CodeNum WHERE pl.AptNum = a.AptNum AND pl.ProcStatus IN (1, 2)) AS Procedures,
@@ -658,8 +697,45 @@ ORDER BY a.AptDateTime, o.ItemOrder, a.AptNum`,
         IsHygiene: truthy(r.IsHygiene),
         IsNewPatient: truthy(r.IsNewPatient),
         Procedures: r.Procedures || "",
+        ProcDescript: r.ProcDescript || "",
+        Age: r.Age === null || r.Age === undefined || r.Age === "" ? null : Number(r.Age),
+        OpOrder: r.OpOrder === null || r.OpOrder === undefined ? null : Number(r.OpOrder),
         ScheduledFee: Number(r.ScheduledFee || 0),
+        ProvNum: Number(r.ProvNum || 0),
+        ProvHyg: Number(r.ProvHyg || 0),
       })),
+  },
+
+  daysheet_goals: {
+    category: "schedule",
+    description:
+      "One day's production goal per provider who is scheduled or has scheduled work that day: hourly goal (Open Dental's provider setting) x scheduled hours (provider schedule), and the production already on that day's scheduled and complete appointments.",
+    params: { date: { type: "date", required: true } },
+    columns: ["ProvNum", "Provider", "IsHygienist", "HourlyGoal", "Hours", "Goal", "ScheduledProduction"],
+    sql: (p) => `SELECT pv.ProvNum, pv.Abbr AS Provider, pv.IsSecondary AS IsHygienist, pv.HourlyProdGoalAmt AS HourlyGoal,
+  IFNULL(s.Secs, 0) AS Secs, IFNULL(w.Prod, 0) AS ScheduledProduction
+FROM provider pv
+LEFT JOIN (SELECT sc.ProvNum, SUM(TIME_TO_SEC(TIMEDIFF(sc.StopTime, sc.StartTime))) AS Secs FROM schedule sc
+  WHERE sc.SchedDate = ${p.date} AND sc.SchedType = 1 AND sc.ProvNum > 0 AND sc.StopTime > sc.StartTime GROUP BY sc.ProvNum) s ON s.ProvNum = pv.ProvNum
+LEFT JOIN (SELECT pl.ProvNum, ROUND(SUM(${PROD}), 2) AS Prod FROM appointment a
+  JOIN procedurelog pl ON pl.AptNum = a.AptNum AND pl.ProcStatus IN (1, 2)
+  WHERE a.AptDateTime >= ${p.date} AND a.AptDateTime < DATE_ADD(${p.date}, INTERVAL 1 DAY) AND a.AptStatus IN (1, 2) GROUP BY pl.ProvNum) w ON w.ProvNum = pv.ProvNum
+WHERE s.ProvNum IS NOT NULL OR w.ProvNum IS NOT NULL
+ORDER BY pv.IsSecondary, pv.ItemOrder, pv.ProvNum`,
+    post: (rows) =>
+      rows.map((r) => {
+        const hourly = round2(Number(r.HourlyGoal || 0));
+        const hours = round2(Number(r.Secs || 0) / 3600);
+        return {
+          ProvNum: Number(r.ProvNum),
+          Provider: r.Provider,
+          IsHygienist: truthy(r.IsHygienist),
+          HourlyGoal: hourly,
+          Hours: hours,
+          Goal: round2(hourly * hours),
+          ScheduledProduction: round2(Number(r.ScheduledProduction || 0)),
+        };
+      }),
   },
 
   unsigned_notes: {
@@ -696,6 +772,19 @@ ORDER BY pl.ProcDate, pl.ProcNum LIMIT ${cap(p.limit)}`;
       p.count_only === "true"
         ? rows.map((r) => ({ UnsignedNotes: Number(r.UnsignedNotes || 0) }))
         : rows.map((r) => ({ ...r, ProcDate: dateOnly(r.ProcDate), NoteEntered: String(r.NoteEntered || "").replace("T", " ").slice(0, 19) })),
+  },
+
+  tooth_numbering: {
+    category: "chart",
+    description: "The office's tooth-numbering system (Open Dental preference UseInternationalToothNumbers): universal, fdi, haderup or palmer. Only that one setting.",
+    params: {},
+    columns: ["System", "Value"],
+    sql: () => `SELECT p.ValueString AS Value FROM preference p WHERE p.PrefName = 'UseInternationalToothNumbers'`,
+    post: (rows) => {
+      const v = rows.length ? String(rows[0].Value ?? "0").trim() : "0";
+      const system = { 0: "universal", 1: "fdi", 2: "haderup", 3: "palmer" }[v] || "universal";
+      return [{ System: system, Value: Number(v) || 0 }];
+    },
   },
 
   operatories: {
@@ -765,10 +854,36 @@ function rawValue(type, sql) {
   return sql;
 }
 
-/** Validate params and return the SQL for a named report. */
+/**
+ * Report label (issue #42): every report's SQL carries a comment naming the report and
+ * its checked parameters, e.g.
+ *   SELECT /* tdc-report:daysheet v1 {"date":"2026-11-16"} *\/ a.AptNum, ...
+ * Real Open Dental ignores comments; the shared demo Open Dental reads the label and
+ * answers with invented rows in the real report's columns. The parameters are the
+ * already-validated values (dates, numbers, codes), never anything else.
+ */
+const LABEL_VERSION = 1;
+function labelSql(name, raw, sql) {
+  const params = JSON.stringify(raw || {}).replace(/\*\//g, "*\\/");
+  const label = `/* tdc-report:${name} v${LABEL_VERSION} ${params} */`;
+  return /^\s*SELECT\b/i.test(sql) ? sql.replace(/^\s*SELECT\b/i, `SELECT ${label}`) : `${label} ${sql}`;
+}
+
+/** Read the label back: { name, version, params } or null. */
+function parseLabel(sql) {
+  const m = /\/\* tdc-report:([a-z0-9_]+) v(\d+) (\{.*?\}) \*\//.exec(String(sql || ""));
+  if (!m) return null;
+  try {
+    return { name: m[1], version: Number(m[2]), params: JSON.parse(m[3].replace(/\*\\\//g, "*/")) };
+  } catch {
+    return null;
+  }
+}
+
+/** Validate params and return the (labelled) SQL for a named report. */
 function buildReport(name, input = {}) {
-  const { def, values } = parseReportParams(name, input);
-  return def.sql(values);
+  const { def, values, raw } = parseReportParams(name, input);
+  return labelSql(name, raw, def.sql(values));
 }
 
 /**
@@ -781,7 +896,7 @@ async function runReport(od, name, input = {}, { limit } = {}) {
   if (od && typeof od.runReport === "function") return od.runReport(name, input, { limit });
   const { def, values, raw } = parseReportParams(name, input);
   const result =
-    od && typeof od.fakeReportRows === "function" ? await od.fakeReportRows(name, raw, { limit }) : await od.shortQuery(def.sql(values), { limit });
+    od && typeof od.fakeReportRows === "function" ? await od.fakeReportRows(name, raw, { limit }) : await od.shortQuery(labelSql(name, raw, def.sql(values)), { limit });
   let rows = def.post ? def.post(result.rows, raw) : result.rows;
   // Only the columns the pages use leave the gateway (issue #6: minimal data).
   const cols = (def.columnsFor && def.columnsFor(raw)) || def.columns;
@@ -812,6 +927,8 @@ function describeReports() {
 module.exports = {
   REPORTS,
   buildReport,
+  labelSql,
+  parseLabel,
   parseReportParams,
   runReport,
   describeReports,
