@@ -56,6 +56,8 @@ test('every page renders with the shared look, no inline scripts, and no patient
     }
     const g = await s.req('/');
     assert.match(g.text, /Gross production/);
+    assert.match(g.text, /13-month trend: production and collections/);
+    assert.match((await s.req('/collections')).text, /13-month trend: production and collections/);
     assert.match(g.text, /<svg class="pn-svg"/);
     assert.match(g.text, /data-tone="good"|data-tone="bad"/, 'arrows with tone');
   } finally { await s.close(); }

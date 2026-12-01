@@ -34,6 +34,7 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
           if (Number(p.provider) === 1) return { rows: [{ ProcDate: p.from, GrossProduction: 1000, ProcCount: 4 }] };
           if (Number(p.provider) === 2) return { rows: [{ ProcDate: p.from, GrossProduction: 300, ProcCount: 3 }, { ProcDate: p.to, GrossProduction: 900, ProcCount: 5 }] };
           return { rows: [{ ProcDate: p.from, GrossProduction: 1300, ProcCount: 7 }, ...(p.to !== p.from ? [{ ProcDate: p.to, GrossProduction: 900, ProcCount: 5 }] : [])] };
+        case 'collections_by_month': return { rows: [{ Month: String(p.to).slice(0, 7), PatientPayments: 4000, InsurancePayments: 6000, TotalCollections: 10000 }] };
         case 'production_by_code': return { rows: [{ ProcCode: 'D2740', Descript: 'Crown - porcelain/ceramic', Qty: 2, Production: 2500 }] };
         case 'procedure_counts': return { rows: [{ ProcDate: p.from, ProcCode: 'D2740', Descript: 'Crown', Qty: 2 }] };
         case 'scheduled_production': return { rows: [{ AptDate: p.from, ProvNum: 1, Appointments: 5, ScheduledProduction: 2400 }] };

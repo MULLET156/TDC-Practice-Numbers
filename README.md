@@ -143,4 +143,4 @@ node scripts/check-module.js http://127.0.0.1:3104 --env /mnt/<pool>/tdc-office/
 
 ## Next
 
-- Use the gateway's `collections_by_month` (opendental-claude 0.13.0 and later) so the 13-month chart can show collections too.
+
