@@ -5,7 +5,7 @@
  * module.env (a test box). In the office the Dashboard writes the keys instead
  * (CONTRACT §8) and its module.env wins over this file.
  *
- *   node scripts/init.js /config            writes /config/.env (live stage)
+ *   node scripts/init.js /config            writes /config/.env
  *   node scripts/init.js /config --force    replaces an existing one
  *
  * It fills in a new random MODULE_SECRET; enter the same secret in the Dashboard
@@ -21,7 +21,6 @@ const crypto = require('node:crypto');
 function settingsText(secret) {
   return `# Practice Numbers settings on the office server. Only the owner can read this file.
 # Never paste its values into GitHub, email or chat.
-TDC_STAGE=live
 PORT=3104
 
 # The gateway on this NAS, and the "numbers" key from its module-keys.txt.

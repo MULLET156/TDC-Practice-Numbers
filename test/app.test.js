@@ -202,3 +202,16 @@ test('provider colour dots show on the Production and Collections pages', async 
     assert.match((await s.req('/collections')).text, /tdc-prov-swatch/);
   } finally { await s.close(); }
 });
+
+test('demo/real check (CONTRACT §1): TDC_DEMO_ONLY refuses a real Open Dental; the office works with either', async () => {
+  for (const [demoOnly, opendental, status] of [[true, 'demo', 200], [true, 'real', 503], [false, 'real', 200], [false, 'demo', 200], [false, 'not-set', 503]]) {
+    const s = await start({ demoOnly, opendental });
+    try {
+      await s.app.checkGateway();
+      const r = await s.req('/');
+      assert.equal(r.status, status, `demoOnly=${demoOnly} opendental=${opendental}`);
+      if (opendental === 'real' && demoOnly) assert.match(r.text, /TDC_DEMO_ONLY is on/);
+      if (opendental === 'not-set') assert.match(r.text, /isn&#39;t connected to Open Dental yet|isn't connected to Open Dental yet/);
+    } finally { await s.close(); }
+  }
+});

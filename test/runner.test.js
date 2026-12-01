@@ -57,7 +57,7 @@ async function setup(port) {
   init(dir);
   // Design stage, a gateway that isn't there: pages pause, /health still answers.
   fs.appendFileSync(path.join(dir, '.env'), `\nGATEWAY_URL=http://127.0.0.1:9\nGATEWAY_KEY=odg_test_key_for_unit_tests_0001\n`);
-  const text = fs.readFileSync(path.join(dir, '.env'), 'utf8').replace('TDC_STAGE=live', 'TDC_STAGE=design').replace('PORT=3104', `PORT=${port}`);
+  const text = fs.readFileSync(path.join(dir, '.env'), 'utf8').replace('PORT=3104', `PORT=${port}`) + 'TDC_DEMO_ONLY=on\n';
   fs.writeFileSync(path.join(dir, '.env'), text);
   const { parseEnv } = require('../lib/env');
   return { dir, env: { ...process.env, ...parseEnv(text), UPDATE_REPO: 'x' } };
@@ -84,11 +84,11 @@ test('the office download has the app and nothing else', () => {
   assert.ok(!names.some((n) => /^(test|docs)\/|fake-gateway|\.env$/.test(n)), 'no tests, docs, fake data or settings');
 });
 
-test('init writes live settings with a new secret, only once', () => {
+test('init writes office settings with a new secret, only once', () => {
   const dir = tmpDir();
   const file = init(dir);
   const text = fs.readFileSync(file, 'utf8');
-  assert.match(text, /^TDC_STAGE=live$/m);
+  assert.doesNotMatch(text, /TDC_DEMO_ONLY=on/, 'the office works with demo or real');
   assert.match(text, /^GATEWAY_URL=http:\/\/127\.0\.0\.1:8787$/m);
   assert.match(text, /^MODULE_SECRET=[0-9a-f]{64}$/m);
   if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
@@ -98,10 +98,10 @@ test('init writes live settings with a new secret, only once', () => {
 
 test('the server checks its settings with --check', () => {
   const { spawnSync } = require('node:child_process');
-  const ok = spawnSync(process.execPath, [path.join(ROOT, 'server.js'), '--check'], { env: { ...process.env, TDC_STAGE: 'design', MODULE_SECRET: 'a'.repeat(64), GATEWAY_KEY: 'odg_test_key_for_unit_tests_0001', TDC_CONFIG: tmpDir() }, encoding: 'utf8' });
+  const ok = spawnSync(process.execPath, [path.join(ROOT, 'server.js'), '--check'], { env: { ...process.env, TDC_DEMO_ONLY: 'on', MODULE_SECRET: 'a'.repeat(64), GATEWAY_KEY: 'odg_test_key_for_unit_tests_0001', TDC_CONFIG: tmpDir() }, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
-  // Keys may come later from the Dashboard (module.env), so only a bad stage fails.
-  const waiting = spawnSync(process.execPath, [path.join(ROOT, 'server.js'), '--check'], { env: { ...process.env, TDC_STAGE: 'live', MODULE_SECRET: '', GATEWAY_KEY: '', TDC_CONFIG: tmpDir() }, encoding: 'utf8' });
+  // Keys may come later from the Dashboard (module.env), so only a bad old TDC_STAGE fails.
+  const waiting = spawnSync(process.execPath, [path.join(ROOT, 'server.js'), '--check'], { env: { ...process.env, MODULE_SECRET: '', GATEWAY_KEY: '', TDC_CONFIG: tmpDir() }, encoding: 'utf8' });
   assert.equal(waiting.status, 0, waiting.stderr);
   assert.doesNotMatch(waiting.stdout, /a{64}|odg_/, 'never prints a value');
   const bad = spawnSync(process.execPath, [path.join(ROOT, 'server.js'), '--check'], { env: { ...process.env, TDC_STAGE: 'nope', TDC_CONFIG: tmpDir() }, encoding: 'utf8' });

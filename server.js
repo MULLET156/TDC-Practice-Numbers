@@ -26,7 +26,11 @@ const settings = createSettings({
   },
 });
 
-const stage = String(settings.get('TDC_STAGE') || '').trim().toLowerCase();
+// CONTRACT §1 (2026-11-30): TDC_DEMO_ONLY=on on laptops, in tests and CI; unset in the office.
+// The old TDC_STAGE still works: design = demo only, live = unset.
+const oldStage = String(settings.get('TDC_STAGE') || '').trim().toLowerCase();
+const demoOnly = String(settings.get('TDC_DEMO_ONLY') || '').trim().toLowerCase() === 'on' || oldStage === 'design';
+const mode = demoOnly ? 'demo only' : 'demo or real Open Dental';
 const port = Number(settings.get('PORT') || 3104);
 // CONTRACT §1: modules listen on 127.0.0.1 only; only the Dashboard reaches them.
 const host = '127.0.0.1';
@@ -34,13 +38,13 @@ const countCodes = String(settings.get('COUNT_CODES') || 'D2740,D6058,D6065,D601
   .split(',').map((c) => c.trim().toUpperCase()).filter((c) => /^[A-Z0-9]{1,10}$/.test(c)).slice(0, 20);
 
 try {
-  if (stage !== 'design' && stage !== 'live') throw new Error('TDC_STAGE must be "design" or "live".');
+  if (oldStage && oldStage !== 'design' && oldStage !== 'live') throw new Error('TDC_STAGE (old setting) must be "design" or "live"; use TDC_DEMO_ONLY=on instead.');
   gw = createSwitchableClient(() => ({ url: settings.get('GATEWAY_URL') || 'http://127.0.0.1:8787', key: settings.get('GATEWAY_KEY') || '' }));
   app = createApp({
     secret: () => settings.get('MODULE_SECRET'),
     // module.env is there but has no gateway key: the module is switched off in the Dashboard.
     switchedOff: () => settings.hasModuleFile() && !settings.get('GATEWAY_KEY'),
-    stage,
+    demoOnly,
     client: gw.client,
     lists: String(settings.get('PATIENT_LISTS') || 'on').toLowerCase() !== 'off',
     countCodes,
@@ -48,14 +52,14 @@ try {
   });
 } catch (err) {
   console.error(`Practice Numbers can't start: ${err.message}`);
-  console.error('Check TDC_STAGE and GATEWAY_URL (in the Docker YAML or .env). See README.md.');
+  console.error('Check TDC_DEMO_ONLY and GATEWAY_URL (in the Docker YAML or .env). See README.md.');
   process.exit(1);
 }
 
 // Which settings are in, and where from: names only, never values.
 const where = Object.fromEntries(['MODULE_SECRET', 'GATEWAY_KEY', 'GATEWAY_URL'].map((k) => [k, settings.source(k)]));
 if (process.argv.includes('--check')) {
-  console.log(`Practice Numbers ${VERSION}: settings OK (${stage} stage). ${Object.entries(where).map(([k, v]) => `${k}: ${v}`).join(', ')}`);
+  console.log(`Practice Numbers ${VERSION}: settings OK (${mode}). ${Object.entries(where).map(([k, v]) => `${k}: ${v}`).join(', ')}`);
   process.exit(0);
 }
 
@@ -70,6 +74,6 @@ if (parent) {
 
 settings.watch();
 app.server.listen(port, host, () => {
-  console.log(`Practice Numbers ${VERSION} (${stage} stage) listening on http://${host}:${port}/`);
+  console.log(`Practice Numbers ${VERSION} (${mode}) listening on http://${host}:${port}/`);
   console.log(JSON.stringify({ time: new Date().toISOString(), event: 'settings', moduleEnv: settings.hasModuleFile() ? 'found' : 'not yet', sources: where }));
 });
