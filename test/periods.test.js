@@ -3,16 +3,34 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../lib/periods');
 
-test('this month compares with the same days last month and last year', () => {
-  const r = P.resolveRange({}, '2026-11-17');
+test('this month compares with the same number of clinic days last month and last year', () => {
+  const r = P.resolveRange({}, '2026-11-17'); // no office header: Mon–Fri
   assert.equal(r.key, 'mtd');
   assert.deepEqual([r.cur.from, r.cur.to], ['2026-11-01', '2026-11-17']);
-  assert.deepEqual([r.prev.from, r.prev.to], ['2026-10-01', '2026-10-17']);
-  assert.deepEqual([r.lastYear.from, r.lastYear.to], ['2025-11-01', '2025-11-17']);
+  assert.deepEqual(r.clinic, { days: 12, early: false });
+  assert.deepEqual([r.prev.from, r.prev.to], ['2026-10-01', '2026-10-16']); // Oct's 12th weekday
+  assert.deepEqual([r.lastYear.from, r.lastYear.to], ['2025-11-01', '2025-11-18']);
+  assert.match(r.prevName, /first 12 clinic days/);
+});
+
+test('issue #18: Dec 1 is compared with the first clinic day of November, not Sunday Nov 1', () => {
+  const r = P.resolveRange({}, '2026-12-01', { days: [1, 2, 3, 4] });
+  assert.deepEqual(r.clinic, { days: 1, early: true });
+  assert.deepEqual([r.prev.from, r.prev.to], ['2026-11-01', '2026-11-02']); // Mon Nov 2
+  assert.deepEqual([r.lastYear.from, r.lastYear.to], ['2025-12-01', '2025-12-01']);
+});
+
+test('clinic days follow the office: weekdays and closed dates', () => {
+  const office = { days: [1, 2, 3, 4], closed: ['2026-11-26'] };
+  assert.equal(P.clinicDaysBetween('2026-11-23', '2026-11-29', office), 3); // Thanksgiving closed, Fri–Sun off
+  assert.equal(P.isClinicDay('2026-11-27', office), false);
+  const r = P.resolveRange({}, '2026-11-03', office);
+  assert.equal(r.clinic.days, 2);
+  assert.equal(P.resolveRange({}, '2026-11-01', office).clinic.days, 0);
 });
 
 test('the 31st compares with the end of a shorter month', () => {
-  const r = P.resolveRange({ range: 'mtd' }, '2026-03-31');
+  const r = P.resolveRange({ range: 'mtd' }, '2026-03-31'); // 22 weekdays; February has 20
   assert.deepEqual([r.prev.from, r.prev.to], ['2026-02-01', '2026-02-28']);
 });
 

@@ -80,6 +80,7 @@
     sec.appendChild(cap);
     if (!data.rows.length) { var em = el('div', 'tdc-empty'); em.appendChild(el('p', '', 'Nothing here')); em.appendChild(document.createTextNode('There are no ' + spec.title.toLowerCase() + ' right now.')); sec.appendChild(em); box.appendChild(sec); return; }
     var wrap = el('div', 'tdc-table-wrap');
+    wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', spec.title + ' table'); // keyboard scrolling (axe scrollable-region-focusable)
     var t = el('table', 'tdc-table pn-table');
     var tr = el('tr');
     spec.cols.forEach(function (c) { var th = el('th', c[2] ? 'pn-r' : '', c[0]); th.scope = 'col'; tr.appendChild(th); });

@@ -49,6 +49,8 @@ try {
     lists: String(settings.get('PATIENT_LISTS') || 'on').toLowerCase() !== 'off',
     countCodes,
     tz: settings.get('TDC_TZ') || 'America/Los_Angeles', // fallback; the Dashboard's X-TDC-Office header wins
+    // Clinic days fallback (0 = Sunday … 6 = Saturday); Dashboard → Settings → Office wins.
+    clinicDays: (() => { const d = String(settings.get('CLINIC_DAYS') || '').split(',').filter((x) => x.trim() !== '').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6); return d.length ? [...new Set(d)].sort() : null; })(),
   });
 } catch (err) {
   console.error(`Practice Numbers can't start: ${err.message}`);

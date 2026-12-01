@@ -84,7 +84,7 @@ test('the tile: Production MTD against last month to date', async () => {
     assert.ok(['ok', 'warn', 'alert'].includes(t.status));
     assert.ok(t.items.length <= 8);
     for (const i of t.items) assert.ok(i.href.startsWith('/') && !i.href.startsWith('//'));
-    assert.ok(t.items.some((i) => /Last month to date/.test(i.text)));
+    assert.ok(t.items.some((i) => /Same point last month/.test(i.text)));
   } finally { await s.close(); }
 });
 
@@ -216,4 +216,24 @@ test('demo/real check (CONTRACT §1): TDC_DEMO_ONLY refuses a real Open Dental; 
       if (opendental === 'not-set') assert.match(r.text, /isn&#39;t connected to Open Dental yet|isn't connected to Open Dental yet/);
     } finally { await s.close(); }
   }
+});
+
+test('issue #18: no collection rate or percent on a day with no net production', async () => {
+  const client = require('./helpers').fakeClient();
+  const base = client.runReport;
+  client.runReport = async (n, p) => {
+    if (n === 'production_by_provider') return { rows: [] };
+    if (n === 'writeoffs_by_provider') return { rows: [] };
+    return base(n, p);
+  };
+  const s = await start({ client });
+  try {
+    const page = (await s.req('/')).text;
+    assert.match(page, /no net production yet/);
+    assert.doesNotMatch(page, /−\d+\.\d%|-\d+\.\d%/); // no negative percents
+    assert.doesNotMatch(page, /(Up|Down)<\/span> \d{4,}\.\d%/); // no ▲ 1811% arrows
+    const t = (await s.req('/tiles/production-mtd')).json;
+    assert.equal(t.status, 'ok'); // behind last month is never red, and $0 isn't a crisis
+    assert.doesNotMatch(JSON.stringify(t.items), /%/);
+  } finally { await s.close(); }
 });
