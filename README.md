@@ -115,13 +115,15 @@ For building and testing only. It uses the shared **demo Open Dental** (one inve
 You need **Node.js 20 or newer**: in **Command Prompt**, `node -v` should say v20 or higher. If not, install the LTS version from [nodejs.org](https://nodejs.org).
 
 1. Download **opendental-claude** and **TDC-Practice-Numbers** from GitHub (**Code → Download ZIP**, then **Extract All**).
-2. Start the **demo Open Dental** and the gateway in front of it, from the opendental-claude folder (see its `opendental-demo/README.md`). In short: `node opendental-demo/server.js` (port 30223), then `node gateway/cli.js init C:\tdc-demo --modules numbers`, put `OD_BASE_URL=http://127.0.0.1:30223/api/v1` in `C:\tdc-demo\.env`, and `node gateway/server.js C:\tdc-demo\gateway.config.json`. The gateway's `/health` should say `"opendental":"demo"`, and `C:\tdc-demo\module-keys.txt` has the `numbers` key.
+2. Start the **demo Open Dental** and the gateway in front of it: in the opendental-claude folder, double-click **start-demo.cmd** (or run `npm run demo`). It prints the test keys; the `numbers` key is `odg_test_numbers_key_0004`. The gateway's `/health` (`http://127.0.0.1:8787/health`) should say `"opendental":"demo"`.
 3. In the Practice Numbers folder, copy **.env.example** to **.env**. It already has `TDC_DEMO_ONLY=on`, so Practice Numbers refuses to show anything if the gateway is ever connected to a real Open Dental. Fill in `MODULE_SECRET` (from your test Dashboard: **Settings → Modules**, id `numbers`, address `http://127.0.0.1:3104`) and `GATEWAY_KEY`.
 4. Double-click **start.cmd**. You should see `Practice Numbers … (demo only) listening on http://127.0.0.1:3104/`.
 
 ## How to test
 
 **The automatic tests** (made-up data only): in the folder, open Command Prompt and run `npm test`. The summary should say `fail 0`.
+
+**Against the demo Open Dental** (after the laptop steps above): run `node scripts/demo-check.js http://127.0.0.1:3104 <your MODULE_SECRET>`. Every page, the tile and the three name lists should say `ok`, ending with "Everything answers from the demo Open Dental." CI does the same on every pull request.
 
 **In the office, after installing it ("Run it with Docker"):**
 

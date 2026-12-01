@@ -30,3 +30,41 @@ jobs:
       - name: No dependencies (PLAN.md rule 4)
         run: |
           node -e "const p=require('./package.json'); if (p.dependencies||p.devDependencies) { console.error('::error::No npm dependencies allowed'); process.exit(1) }"
+  demo:
+    # The real gateway in front of the shared demo Open Dental (opendental-claude
+    # `npm run demo`, an invented practice), then every page, tile and list (issue #167).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: MULLET156/opendental-claude
+          ref: v0.27.1
+          path: _od
+      - uses: actions/checkout@v4
+        with:
+          repository: MULLET156/TDC-Dental-Dashboard
+          path: _dash
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Start the demo Open Dental and the gateway
+        run: |
+          (cd _od && node scripts/demo.js --fresh --quiet > ../demo.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/health && break; sleep 2; done
+          curl -s http://127.0.0.1:8787/health | grep -q '"opendental":"demo"'
+      - name: Start Practice Numbers (TDC_DEMO_ONLY=on)
+        run: |
+          SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
+          echo "SECRET=$SECRET" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/pn"
+          printf 'MODULE_SECRET=%s\nGATEWAY_KEY=odg_test_numbers_key_0004\n' "$SECRET" > "$RUNNER_TEMP/pn/module.env"
+          (TDC_CONFIG="$RUNNER_TEMP/pn" TDC_DEMO_ONLY=on PORT=3104 GATEWAY_URL=http://127.0.0.1:8787 MODULE_SECRET=$SECRET GATEWAY_KEY=odg_test_numbers_key_0004 node server.js > pn.log 2>&1 &)
+          sleep 3
+      - name: Every page, tile and list answers from the demo
+        run: node scripts/demo-check.js http://127.0.0.1:3104 "$SECRET"
+      - name: Dashboard contract check
+        run: node _dash/scripts/check-module.js http://127.0.0.1:3104 --env "$RUNNER_TEMP/pn/module.env"
+      - name: Logs
+        if: failure()
+        run: tail -n 40 demo.log pn.log
