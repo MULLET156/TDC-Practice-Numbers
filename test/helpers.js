@@ -51,7 +51,7 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
 async function start(opts = {}) {
   const logs = [];
   const client = opts.client || fakeClient(opts);
-  const app = createApp({ secret: SECRET, ...(opts.demoOnly !== undefined ? { demoOnly: opts.demoOnly } : { stage: opts.appStage || 'design' }), client, lists: opts.lists !== false, countCodes: ['D2740'], log: (l) => logs.push(l), tileTimeoutMs: opts.tileTimeoutMs });
+  const app = createApp({ secret: SECRET, ...(opts.demoOnly !== undefined ? { demoOnly: opts.demoOnly } : { stage: opts.appStage || 'design' }), client, lists: opts.lists !== false, countCodes: ['D2740'], log: (l) => logs.push(l), tileTimeoutMs: opts.tileTimeoutMs, ...(opts.firstPaintMs !== undefined ? { firstPaintMs: opts.firstPaintMs } : {}), ...(opts.now ? { now: opts.now } : {}) });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   const port = app.server.address().port;
   function req(p, { roles = 'owner', sign = true, method = 'GET', time = Date.now() } = {}) {

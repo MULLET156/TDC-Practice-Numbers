@@ -16,6 +16,13 @@
     fig.querySelectorAll('.pn-view button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-view') === view ? 'true' : 'false'); });
   }
   var saved = store('pn-view');
+  // Loading page (issue #24): wait for the numbers, then show the full page.
+  if (document.querySelector('[data-pn-wait]')) {
+    var u = new URL(location.href); u.searchParams.set('_wait', '1');
+    var again = function () { location.reload(); };
+    fetch(u.toString(), { credentials: 'same-origin', cache: 'no-store' }).then(again, function () { setTimeout(again, 5000); });
+  }
+
   document.querySelectorAll('.pn-figure[data-view]').forEach(function (fig) {
     if (saved === 'table') setView(fig, 'table');
     fig.querySelectorAll('.pn-view button').forEach(function (b) {

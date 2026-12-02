@@ -93,3 +93,17 @@ test('switched off in the Dashboard (module.env without a gateway key): a friend
     assert.equal((await (await fetch(`http://127.0.0.1:${port}/health`)).json()).settings, 'off');
   } finally { app.server.closeAllConnections?.(); await new Promise((r) => app.server.close(r)); }
 });
+
+test('CONTRACT §8: a recheck file clears and re-checks, then is deleted', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pn-recheck-'));
+  fs.writeFileSync(path.join(dir, 'module.env'), 'GATEWAY_KEY=k\n');
+  let ran = 0;
+  const s = require('../lib/settings').createSettings({ envFile: null, sharedDir: dir, env: {}, onRecheck: async () => { ran++; } });
+  assert.equal(await s.recheck(), false);
+  fs.writeFileSync(path.join(dir, 'recheck'), '');
+  assert.equal(await s.recheck(), true);
+  assert.equal(ran, 1);
+  assert.equal(fs.existsSync(path.join(dir, 'recheck')), false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
