@@ -45,7 +45,11 @@ const MISSING = ['Some numbers aren', 'Not available yet', 'Not responding', 'Ga
     await new Promise((r) => setTimeout(r, 2000));
   }
   for (const p of PAGES) {
-    const r = await get(p);
+    let r = await get(p);
+    if (r.text.includes('data-pn-wait')) { // the Loading… page: wait like the browser does, then load again
+      await get(`${p}${p.includes('?') ? '&' : '?'}_wait=1`);
+      r = await get(p);
+    }
     const hit = MISSING.filter((m) => r.text.includes(m));
     if (r.status !== 200) fail(`${p}: status ${r.status}`);
     else if (hit.length) fail(`${p}: shows "${hit.join('", "')}"`);

@@ -30,7 +30,9 @@ test('issue #18: no percent against a zero, negative or tiny baseline; the diffe
   assert.equal(delta(2699, 0).pct, null);
   assert.equal(delta(3200, 100).pct, null); // ▲ 3100% says nothing
   assert.ok(Math.abs(delta(150, 100).pct - 0.5) < 1e-9);
-  assert.equal(delta(-50, 100).pct, -1.5); // a big drop against a real baseline keeps its percent
+  assert.equal(delta(-26578, 7857).pct, null); // issue #24: crossed zero, no 'Down 438.3%'
+  assert.match(deltaHtml(delta(-26578, 7857), 'Nov 1 – 2', '$7,857'), /−\$34,435/);
+  assert.ok(Math.abs(delta(50, 100).pct + 0.5) < 1e-9); // a real drop keeps its percent
   const h = deltaHtml(delta(2699, -150), 'Nov 1 – 2', '-$150');
   assert.match(h, /\+\$2,849/);
   assert.doesNotMatch(h, /%|new/);

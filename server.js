@@ -24,6 +24,12 @@ const settings = createSettings({
     if (gw && gw.rebuild() && app) app.reconfigure();
     else if (app && keys.includes('MODULE_SECRET')) app.reconfigure();
   },
+  // CONTRACT §8: Open Dental was switched in the Dashboard. Forget every cached answer, re-check demo/real.
+  onRecheck: async () => {
+    console.log(JSON.stringify({ time: new Date().toISOString(), event: 'recheck' }));
+    if (gw) gw.rebuild();
+    if (app) await app.reconfigure();
+  },
 });
 
 // CONTRACT §1 (2026-11-30): TDC_DEMO_ONLY=on on laptops, in tests and CI; unset in the office.
@@ -75,6 +81,7 @@ if (parent) {
 }
 
 settings.watch();
+settings.recheck(); // a switch made while Practice Numbers was stopped
 app.server.listen(port, host, () => {
   console.log(`Practice Numbers ${VERSION} (${mode}) listening on http://${host}:${port}/`);
   console.log(JSON.stringify({ time: new Date().toISOString(), event: 'settings', moduleEnv: settings.hasModuleFile() ? 'found' : 'not yet', sources: where }));

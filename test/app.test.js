@@ -237,3 +237,46 @@ test('issue #18: no collection rate or percent on a day with no net production',
     assert.doesNotMatch(JSON.stringify(t.items), /%/);
   } finally { await s.close(); }
 });
+
+test('issue #24: a slow Open Dental gets Loading… cards at once, then the full page', async () => {
+  const client = require('./helpers').fakeClient();
+  const base = client.runReport;
+  let slow = true;
+  client.runReport = async (n, p) => { if (slow) await new Promise((r) => setTimeout(r, 300)); return base(n, p); };
+  const s = await start({ client, firstPaintMs: 50 });
+  try {
+    const first = await s.req('/');
+    assert.equal(first.status, 200);
+    assert.match(first.text, /data-pn-wait/);
+    assert.match(first.text, /Loading…/);
+    const wait = await s.req('/?_wait=1');
+    assert.equal(wait.status, 204);
+    slow = false;
+    const full = await s.req('/');
+    assert.doesNotMatch(full.text, /data-pn-wait/);
+    assert.match(full.text, /Gross production/);
+  } finally { await s.close(); }
+});
+
+test('issue #24: after five minutes the last numbers of the day show at once and refresh behind', async () => {
+  let t = Date.parse('2026-11-17T18:00:00Z');
+  const client = require('./helpers').fakeClient();
+  const base = client.runReport;
+  let calls = 0; let hold = null;
+  client.runReport = async (n, p) => { calls++; if (hold) await hold; return base(n, p); };
+  const { createData } = require('../lib/data');
+  const data = createData({ client, now: () => t });
+  const a = await data.report('production_by_provider', { from: '2026-11-01', to: '2026-11-17' });
+  assert.ok(a.ok);
+  t += 6 * 60 * 1000; // stale now
+  let release; hold = new Promise((r) => { release = r; });
+  const before = calls;
+  const b = await Promise.race([data.report('production_by_provider', { from: '2026-11-01', to: '2026-11-17' }), new Promise((r) => setTimeout(() => r('blocked'), 200))]);
+  assert.notEqual(b, 'blocked'); // served from the old answer
+  assert.deepEqual(b.rows, a.rows);
+  assert.equal(calls, before + 1); // one background refresh
+  release();
+  t += 24 * 3600 * 1000; hold = null; // a new day starts fresh
+  await data.report('production_by_provider', { from: '2026-11-01', to: '2026-11-17' });
+  assert.equal(calls, before + 2);
+});
