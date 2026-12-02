@@ -32,7 +32,7 @@ function get(path) {
   });
 }
 
-const PAGES = ['/', '/production', '/per-day', '/collections', '/ar',
+const PAGES = ['/', '/production', '/per-day', '/hygiene', '/hygiene?range=ytd', '/collections', '/ar',
   '/?range=lm', '/?range=qtd', '/?range=ytd', '/production?range=ytd', '/per-day?range=ytd'];
 const MISSING = ['Some numbers aren', 'Not available yet', 'Not responding', 'Gateway key refused', 'Check settings', 'Not allowed'];
 

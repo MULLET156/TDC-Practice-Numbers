@@ -280,3 +280,15 @@ test('issue #24: after five minutes the last numbers of the day show at once and
   await data.report('production_by_provider', { from: '2026-11-01', to: '2026-11-17' });
   assert.equal(calls, before + 2);
 });
+
+test('Hygiene page: production, per visit, per hygienist day and the add-on rates', async () => {
+  const s = await start();
+  try {
+    const r = await s.req('/hygiene');
+    assert.equal(r.status, 200);
+    for (const t of ['Hygiene production', 'Production per hygiene visit', 'Production per hygienist day', 'Perio visits', 'Fluoride per visit', 'By hygienist']) assert.match(r.text, new RegExp(t));
+    assert.doesNotMatch(r.text, /Not responding/);
+    const nav = (await s.req('/')).text;
+    assert.match(nav, /href="\/m\/numbers\/hygiene/);
+  } finally { await s.close(); }
+});
