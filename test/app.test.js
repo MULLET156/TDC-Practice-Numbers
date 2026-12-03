@@ -318,7 +318,7 @@ test('owner settings: job-title rates and targets, owner only, saved to the modu
     assert.equal(j.targets.collectionRate, 0.97);
     assert.equal(j.targets.hygShareLow, 0.25);
     assert.match((await s.req('/collections')).text, /typical 97\.0%\+/);
-    assert.ok(!s.logs.some((l) => /24\.5|58/.test(l)), 'values are never logged');
+    assert.ok(!s.logs.some((l) => /24\.5|rate_|"rates"/.test(l)), 'values are never logged');
     assert.equal((await s.req('/settings', { method: 'POST', roles: 'admin', body: 'rate_front=1' })).status, 403);
     assert.equal((await s.req('/production', { method: 'POST', body: 'x=1' })).status, 405);
   } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
