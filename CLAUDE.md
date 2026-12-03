@@ -24,6 +24,7 @@ Module id `numbers`, port 3104, accent Bronze. **Read only. Owner and admin only
 - `lib/data.js` — every report call, the in-memory cache (fresh 5 min; after that the day's last answer is served at once and refreshed in the background, issue #24), totals and comparisons. `lib/app.js` sends *Loading…* cards when a page isn't ready in 1.5 s; `numbers.js` waits with `?_wait=1` and reloads.
 - `lib/workdays.js` — per doctor day (Ryan, 2026-11-30): a doctor day = a day any non-hygienist provider (Open Dental IsSecondary off) completed production; hygiene-only days separate. `data.dayStats` = `production_by_day` for the office + one per doctor.
 - Hygiene page (Ryan, 2026-12-02): `data.hygiene` = production_by_provider (hygienists = IsSecondary) + procedure_counts for the codes in `HYG` + production_by_day per hygienist. Rates change in points, not percent.
+- `lib/targets.js` — owner settings in `$TDC_CONFIG/targets.json` (Ryan, 2026-12-02): hourly cost per job title, employee → job title, typical targets. `/settings`, owner role only; values never logged. Overhead: Ryan chose to leave it out.
 - `lib/periods.js` — date ranges and what each is compared with. `lib/pages.js` — HTML. `lib/charts.js` — SVG charts. `lib/fmt.js` — money, %, arrows.
 - `public/numbers.js` — Chart/Table switch, range picker, patient lists. `public/numbers.css`.
 - `test/` — `node --test` with a made-up gateway (`test/helpers.js`). CI also runs the module against opendental-claude `npm run demo` (job `demo`).

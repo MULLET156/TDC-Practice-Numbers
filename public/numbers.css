@@ -116,3 +116,9 @@ html.pn-js .pn-figure[data-view="table"] .pn-chartbox { display: none; }
   .pn-figure, .pn-kpi { box-shadow: none; break-inside: avoid; }
   html.pn-js .pn-figure .pn-tablebox { display: block !important; }
 }
+
+/* Owner settings (Targets and staff costs): label and a short input on one line */
+.pn-settings .tdc-card { display: grid; gap: 10px; }
+.pn-settings .tdc-card h2 { margin: 0; font-family: var(--tdc-font-head); font-size: 18px; }
+.pn-inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
+.pn-inline input[type="number"] { max-width: 8rem; }
