@@ -51,10 +51,10 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
 async function start(opts = {}) {
   const logs = [];
   const client = opts.client || fakeClient(opts);
-  const app = createApp({ secret: SECRET, ...(opts.demoOnly !== undefined ? { demoOnly: opts.demoOnly } : { stage: opts.appStage || 'design' }), client, lists: opts.lists !== false, countCodes: ['D2740'], log: (l) => logs.push(l), tileTimeoutMs: opts.tileTimeoutMs, ...(opts.firstPaintMs !== undefined ? { firstPaintMs: opts.firstPaintMs } : {}), ...(opts.now ? { now: opts.now } : {}) });
+  const app = createApp({ secret: SECRET, ...(opts.demoOnly !== undefined ? { demoOnly: opts.demoOnly } : { stage: opts.appStage || 'design' }), client, lists: opts.lists !== false, countCodes: ['D2740'], log: (l) => logs.push(l), tileTimeoutMs: opts.tileTimeoutMs, targetsFile: opts.targetsFile || null, ...(opts.firstPaintMs !== undefined ? { firstPaintMs: opts.firstPaintMs } : {}), ...(opts.now ? { now: opts.now } : {}) });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   const port = app.server.address().port;
-  function req(p, { roles = 'owner', sign = true, method = 'GET', time = Date.now() } = {}) {
+  function req(p, { roles = 'owner', sign = true, method = 'GET', time = Date.now(), body = null } = {}) {
     const headers = {};
     if (sign) {
       const t = String(time);
@@ -65,7 +65,8 @@ async function start(opts = {}) {
         const chunks = []; res.on('data', (c) => chunks.push(c));
         res.on('end', () => { const text = Buffer.concat(chunks).toString('utf8'); let json = null; try { json = JSON.parse(text); } catch { /* html */ } resolve({ status: res.statusCode, headers: res.headers, text, json }); });
       });
-      r.on('error', reject); r.end();
+      r.on('error', reject);
+      if (body !== null) { r.setHeader('Content-Type', 'application/x-www-form-urlencoded'); r.end(body); } else r.end();
     });
   }
   return { app, client, logs, req, close: () => new Promise((r) => { app.server.closeAllConnections?.(); app.server.close(r); }) };

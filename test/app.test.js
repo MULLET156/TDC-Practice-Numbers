@@ -292,3 +292,34 @@ test('Hygiene page: production, per visit, per hygienist day and the add-on rate
     assert.match(nav, /href="\/m\/numbers\/hygiene/);
   } finally { await s.close(); }
 });
+
+test('owner settings: job-title rates and targets, owner only, saved to the module folder', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pn-targets-'));
+  const file = path.join(dir, 'targets.json');
+  const s = await start({ targetsFile: file });
+  try {
+    assert.equal((await s.req('/settings', { roles: 'admin' })).status, 403);
+    assert.doesNotMatch((await s.req('/', { roles: 'admin' })).text, /Targets and staff costs/); // no button for admins
+    const page = await s.req('/settings');
+    assert.equal(page.status, 200);
+    assert.match(page.text, /Hourly staff cost by job title/);
+    assert.match(page.text, /Front desk/);
+    const bad = await s.req('/settings', { method: 'POST', body: 'rate_front=9999' });
+    assert.equal(bad.status, 400);
+    assert.match(bad.text, /Not saved/);
+    assert.equal(fs.existsSync(file), false);
+    const ok = await s.req('/settings', { method: 'POST', body: 'rate_front=24.50&rate_hygienist=%2458&target_collectionRate=97&target_hygShareLow=' });
+    assert.equal(ok.status, 303);
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(j.rates.front, 24.5);
+    assert.equal(j.rates.hygienist, 58);
+    assert.equal(j.rates.assistant, null);
+    assert.equal(j.targets.collectionRate, 0.97);
+    assert.equal(j.targets.hygShareLow, 0.25);
+    assert.match((await s.req('/collections')).text, /typical 97\.0%\+/);
+    assert.ok(!s.logs.some((l) => /24\.5|rate_|"rates"/.test(l)), 'values are never logged');
+    assert.equal((await s.req('/settings', { method: 'POST', roles: 'admin', body: 'rate_front=1' })).status, 403);
+    assert.equal((await s.req('/production', { method: 'POST', body: 'x=1' })).status, 405);
+  } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
