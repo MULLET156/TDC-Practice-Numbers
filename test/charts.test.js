@@ -31,11 +31,11 @@ test('issue #18: no percent against a zero, negative or tiny baseline; the diffe
   assert.equal(delta(3200, 100).pct, null); // ▲ 3100% says nothing
   assert.ok(Math.abs(delta(150, 100).pct - 0.5) < 1e-9);
   assert.equal(delta(-26578, 7857).pct, null); // issue #24: crossed zero, no 'Down 438.3%'
-  assert.match(deltaHtml(delta(-26578, 7857), 'Nov 1 – 2', '$7,857'), /−\$34,435/);
+  assert.match(deltaHtml(delta(-26578, 7857), 'Nov 1 – 2', '$7,857'), /Down<\/span> \$34,435/); // no '−' after 'Down'
   assert.ok(Math.abs(delta(50, 100).pct + 0.5) < 1e-9); // a real drop keeps its percent
   const h = deltaHtml(delta(2699, -150), 'Nov 1 – 2', '-$150');
-  assert.match(h, /\+\$2,849/);
+  assert.match(h, /Up<\/span> \$2,849/);
   assert.doesNotMatch(h, /%|new/);
-  assert.match(deltaHtml(delta(-50, 0, false), 'Nov 1', '$0'), /−\$50/);
-  assert.match(deltaHtml(delta(7, 0), 'Nov 1', '0', count), /\+7</);
+  assert.match(deltaHtml(delta(-50, 0, false), 'Nov 1', '$0'), /Down<\/span> \$50/);
+  assert.match(deltaHtml(delta(7, 0), 'Nov 1', '0', count), /Up<\/span> 7</);
 });
