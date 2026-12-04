@@ -420,3 +420,27 @@ test('case acceptance on Production; Patients tab with sources and production pe
     assert.match((await s.req('/')).text, /href="\/m\/numbers\/patients/);
   } finally { await s.close(); }
 });
+
+test('Patients: new-patient acceptance, retention, by month, by provider, patients seen', async () => {
+  const s = await start();
+  try {
+    const t = (await s.req('/patients')).text;
+    assert.match(t, /New patients: treatment accepted/);
+    assert.match(t, /75\.0%/); // (2,000 + 4,000) ÷ 8,000
+    assert.match(t, /Do new patients stay\?/);
+    assert.match(t, /60\.0%/); // 12 of 20 back for hygiene
+    assert.match(t, /New patients by month/);
+    assert.match(t, /New patients by provider/);
+    assert.match(t, /Patients seen/);
+    assert.match(t, /1\.25<\/span> visits per patient/);
+  } finally { await s.close(); }
+  const old = require('./helpers').fakeClient();
+  const b = old.runReport;
+  old.runReport = async (n, p) => { if (/^new_patient|patients_seen/.test(n) && n !== 'new_patients_by_source') { const e = new Error('Unknown report'); e.status = 404; e.code = 'not_found'; throw e; } return b(n, p); };
+  const s2 = await start({ client: old });
+  try {
+    const t = (await s2.req('/patients')).text;
+    assert.match(t, /Not available yet/);
+    assert.match(t, /New patients by source/); // the rest still works
+  } finally { await s2.close(); }
+});
