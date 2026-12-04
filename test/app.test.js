@@ -317,7 +317,7 @@ test('owner settings: job-title rates and targets, owner only, saved to the modu
     assert.equal(j.rates.assistant, null);
     assert.equal(j.targets.collectionRate, 0.97);
     assert.equal(j.targets.hygShareLow, 0.25);
-    assert.match((await s.req('/collections')).text, /typical 97\.0%\+/);
+    assert.match((await s.req('/collections')).text, /goal 97\.0%/);
     const noTime = (l) => { try { const j = JSON.parse(l); delete j.time; delete j.ms; return JSON.stringify(j); } catch { return l; } };
     assert.ok(!s.logs.map(noTime).some((l) => /24\.5|rate_|"rates"|"targets"/.test(l)), 'values are never logged');
     assert.equal((await s.req('/settings', { method: 'POST', roles: 'admin', body: 'rate_front=1' })).status, 403);
@@ -455,4 +455,21 @@ test('a report the gateway does not list for this key yet shows "Not available y
     assert.match(t, /Patients seen[\s\S]{0,400}Not available yet/);
     assert.doesNotMatch(t, /Not allowed/);
   } finally { await s.close(); }
+});
+
+test('A/R: over-90-days goal in dollars (2027 plan), yellow when over, never red', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pn-ar-'));
+  const s = await start({ targetsFile: path.join(dir, 'targets.json') });
+  try {
+    let t = (await s.req('/ar')).text;
+    assert.match(t, /goal at most \$20,000/);
+    assert.match(t, /typical under 15%/);
+    assert.match((await s.req('/settings')).text, /name="target_arOver90Max" value="20000"/);
+    assert.equal((await s.req('/settings', { method: 'POST', body: 'target_arOver90Max=1' })).status, 303);
+    t = (await s.req('/ar')).text;
+    assert.match(t, /goal at most \$1<\/span>|goal at most \$1 /);
+    assert.match(t, /over<\/span>|<\/span> over/);
+    assert.doesNotMatch(t.slice(t.indexOf('Over 90 days'), t.indexOf('Over 90 days') + 800), /data-status="alert"/);
+  } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
