@@ -444,3 +444,15 @@ test('Patients: new-patient acceptance, retention, by month, by provider, patien
     assert.match(t, /New patients by source/); // the rest still works
   } finally { await s2.close(); }
 });
+
+test('a report the gateway does not list for this key yet shows "Not available yet", not "Not allowed"', async () => {
+  const c = require('./helpers').fakeClient();
+  const b = c.runReport;
+  c.runReport = async (n, p) => { if (n === 'patients_seen') { const e = new Error('App "numbers" may not run report "patients_seen".'); e.status = 403; e.code = 'forbidden'; throw e; } return b(n, p); };
+  const s = await start({ client: c });
+  try {
+    const t = (await s.req('/patients')).text;
+    assert.match(t, /Patients seen[\s\S]{0,400}Not available yet/);
+    assert.doesNotMatch(t, /Not allowed/);
+  } finally { await s.close(); }
+});
