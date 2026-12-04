@@ -32,7 +32,7 @@ function get(path) {
   });
 }
 
-const PAGES = ['/', '/production', '/per-day', '/hygiene', '/hygiene?range=ytd', '/settings', '/collections', '/ar',
+const PAGES = ['/', '/production', '/per-day', '/hygiene', '/hygiene?range=ytd', '/patients', '/patients?range=ytd', '/settings', '/collections', '/ar',
   '/?range=lm', '/?range=qtd', '/?range=ytd', '/production?range=ytd', '/per-day?range=ytd'];
 const MISSING = ['Some numbers aren', 'Not available yet', 'Not responding', 'Gateway key refused', 'Check settings', 'Not allowed'];
 
@@ -50,6 +50,12 @@ const MISSING = ['Some numbers aren', 'Not available yet', 'Not responding', 'Ga
       await get(`${p}${p.includes('?') ? '&' : '?'}_wait=1`);
       r = await get(p);
     }
+    // The demo gateway allows 120 requests a minute; "Busy" means wait and reload, as a person would.
+    for (let i = 0; i < 4 && r.text.includes('Busy, reload in a minute'); i++) {
+      console.log(`wait ${p}: gateway busy, trying again in 20 s`);
+      await new Promise((res) => setTimeout(res, 20000));
+      r = await get(p);
+    }
     const hit = MISSING.filter((m) => r.text.includes(m));
     if (r.status !== 200) fail(`${p}: status ${r.status}`);
     else if (hit.length) fail(`${p}: shows "${hit.join('", "')}"`);
@@ -61,7 +67,8 @@ const MISSING = ['Some numbers aren', 'Not available yet', 'Not responding', 'Ga
   if (tile.status !== 200 || !tj || !tj.value || /not/i.test(String(tj.value))) fail(`tile: status ${tile.status}`);
   else console.log('ok   tile Production MTD');
   for (const l of ['families', 'outstanding', 'unsent']) {
-    const r = await get(`/api/list/${l}`);
+    let r = await get(`/api/list/${l}`);
+    for (let i = 0; i < 4 && r.status !== 200; i++) { await new Promise((res) => setTimeout(res, 20000)); r = await get(`/api/list/${l}`); }
     let j = null; try { j = JSON.parse(r.text); } catch { /* not json */ }
     if (r.status !== 200 || !j || j.ok === false) fail(`list ${l}: status ${r.status}`);
     else console.log(`ok   list ${l} (${(j.rows || j.items || []).length} rows)`);
