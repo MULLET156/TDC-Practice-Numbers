@@ -122,3 +122,17 @@ html.pn-js .pn-figure[data-view="table"] .pn-chartbox { display: none; }
 .pn-settings .tdc-card h2 { margin: 0; font-family: var(--tdc-font-head); font-size: 18px; }
 .pn-inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
 .pn-inline input[type="number"] { max-width: 8rem; }
+
+/* Monthly goal (At a glance): produced, then scheduled, against the goal mark */
+.pn-goal { display: grid; gap: 10px; padding: 16px; background: var(--tdc-surface); border: 1px solid var(--tdc-line); border-radius: var(--tdc-radius); box-shadow: var(--tdc-shadow); margin-bottom: 20px; }
+.pn-goal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pn-goal-top .pn-kpi-value { margin: 0; }
+.pn-goal-of { font-family: var(--tdc-font); font-size: 15px; font-weight: 400; color: var(--tdc-muted); }
+.pn-goalbar { position: relative; display: flex; height: 18px; border-radius: 9px; background: var(--tdc-sunk); overflow: visible; }
+.pn-goalbar > .pn-goal-done:first-child { border-radius: 9px 0 0 9px; }
+.pn-goal-done { background: var(--tdc-accent); }
+.pn-goal-sched { background: repeating-linear-gradient(135deg, var(--tdc-accent) 0 4px, transparent 4px 8px); opacity: .55; }
+.pn-goal-mark { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; background: var(--tdc-ink); border-radius: 2px; }
+.pn-goal-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; font-size: 14px; color: var(--tdc-muted); }
+.pn-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.pn-goal-markkey { width: 3px; background: var(--tdc-ink); }

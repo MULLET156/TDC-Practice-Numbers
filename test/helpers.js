@@ -42,6 +42,13 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
         case 'ar_aging': return { rows: NAMES.map(([l, f], i) => ({ PatNum: 900 + i, LName: l, FName: f, Bal_0_30: 100, Bal_31_60: 0, Bal_61_90: 0, BalOver90: 50, InsEst: 20, BalTotal: 150, PatPortion: 130 })) };
         case 'outstanding_claims': return { rows: NAMES.map(([l, f], i) => ({ ClaimNum: 70 + i, PatNum: 900 + i, LName: l, FName: f, CarrierName: 'Example Benefit Co', DateService: '2026-10-01', DateSent: '2026-10-02', DaysOut: 20 + i * 80, ClaimFee: 500, InsPayEst: 300, ClaimType: 'P' })) };
         case 'unsent_claims': return { rows: [{ ClaimNum: 80, PatNum: 900, LName: NAMES[0][0], FName: NAMES[0][1], CarrierName: 'Example Benefit Co', DateService: '2026-11-10', ClaimStatus: 'U', ClaimFee: 250, ClaimType: 'P' }] };
+        case 'goals_by_day': return { rows: [
+          { Date: p.from, ProvNum: 1, Provider: 'DOC', IsHygienist: 0, HourlyGoal: 500, Hours: 8, Goal: 4000, ScheduledProduction: 3000 },
+          { Date: p.to, ProvNum: 1, Provider: 'DOC', IsHygienist: 0, HourlyGoal: 500, Hours: 8, Goal: 4000, ScheduledProduction: 3500 },
+          { Date: p.to, ProvNum: 2, Provider: 'HYG', IsHygienist: 1, HourlyGoal: 150, Hours: 8, Goal: 1200, ScheduledProduction: 900 }] };
+        case 'recall_totals': return { rows: [{ AsOf: '2026-11-17', PatientsWithRecall: 400, DueOrOverdue: 120, DueWithAppointment: 50, DueWithoutAppointment: 70, OverdueOver6Months: 30, WithFutureAppointment: 300 }] };
+        case 'reappointment_rate': return { rows: [{ From: p.from, To: p.to, HygieneVisits: 40, Reappointed: 34, ReappointmentRate: 85 }] };
+        case 'staff_hours': return { rows: [{ Date: p.from, Hours: 8 * days, Employees: 6 }] };
         default: throw err(404, 'not_found');
       }
     },
