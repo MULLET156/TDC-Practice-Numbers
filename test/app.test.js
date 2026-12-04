@@ -324,3 +324,52 @@ test('owner settings: job-title rates and targets, owner only, saved to the modu
     assert.equal((await s.req('/production', { method: 'POST', body: 'x=1' })).status, 405);
   } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('monthly goal: produced, scheduled from tomorrow, projected % of goal, doctor and hygiene', async () => {
+  const s = await start();
+  try {
+    const t = (await s.req('/')).text;
+    assert.match(t, /goal<\/h2>/);
+    assert.match(t, /of goal, projected/);
+    assert.match(t, /class="pn-goalbar" role="img" aria-label="[^"]+goal of \$9,200/); // 4,000 + 4,000 + 1,200
+    assert.match(t, /<th scope="row">Doctors<\/th>/);
+    assert.match(t, /<th scope="row">Hygiene<\/th>/);
+    assert.match(t, /Production per staff hour/);
+    assert.match(t, /staff hours clocked in Open Dental/);
+  } finally { await s.close(); }
+});
+
+test('monthly goal: no hourly goals in Open Dental, and an older gateway without the reports', async () => {
+  const client = require('./helpers').fakeClient();
+  const base = client.runReport;
+  client.runReport = async (n, p) => {
+    if (n === 'goals_by_day') return { rows: [{ Date: p.from, ProvNum: 1, IsHygienist: 0, HourlyGoal: 0, Hours: 8, Goal: 0, ScheduledProduction: 100 }] };
+    return base(n, p);
+  };
+  let s = await start({ client });
+  try { assert.match((await s.req('/')).text, /No goal set in Open Dental/); } finally { await s.close(); }
+  const old = require('./helpers').fakeClient();
+  const b2 = old.runReport;
+  old.runReport = async (n, p) => { if (['goals_by_day', 'staff_hours', 'recall_totals', 'reappointment_rate'].includes(n)) { const e = new Error('Unknown report'); e.status = 404; e.code = 'not_found'; throw e; } return b2(n, p); };
+  s = await start({ client: old });
+  try {
+    const t = (await s.req('/')).text;
+    assert.match(t, /goal<\/h2>/);
+    assert.match(t, /Not available yet/);
+    assert.doesNotMatch(t, /Not responding/);
+    assert.match((await s.req('/hygiene')).text, /Not available yet/);
+  } finally { await s.close(); }
+});
+
+test('Hygiene: recall and reappointment', async () => {
+  const s = await start();
+  try {
+    const t = (await s.req('/hygiene')).text;
+    assert.match(t, /Recall and reappointment/);
+    assert.match(t, /85\.0%/); // 34 of 40 reappointed
+    assert.match(t, /34<\/span> of <span class="pn-num">40/);
+    assert.match(t, /Due, no appointment/);
+    assert.match(t, /75\.0%/); // 300 of 400 booked ahead
+    assert.match((await s.req('/collections')).text, /Collections per staff hour/);
+  } finally { await s.close(); }
+});
