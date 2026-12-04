@@ -49,6 +49,10 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
         case 'recall_totals': return { rows: [{ AsOf: '2026-11-17', PatientsWithRecall: 400, DueOrOverdue: 120, DueWithAppointment: 50, DueWithoutAppointment: 70, OverdueOver6Months: 30, WithFutureAppointment: 300 }] };
         case 'reappointment_rate': return { rows: [{ From: p.from, To: p.to, HygieneVisits: 40, Reappointed: 34, ReappointmentRate: 85 }] };
         case 'staff_hours': return { rows: [{ Date: p.from, Hours: 8 * days, Employees: 6 }] };
+        case 'staff_hours_by_employee': return { rows: [{ EmployeeNum: 11, FName: 'Zorbelle', IsHidden: false, Hours: 6 * days }, { EmployeeNum: 12, FName: 'Quixley', IsHidden: false, Hours: 7 * days }, { EmployeeNum: 13, FName: 'Vantoby', IsHidden: false, Hours: 2 * days }] };
+        case 'case_acceptance': return { rows: [{ ProvNum: 1, Provider: 'DOC', Planned: 10, PlannedAmount: 10000, Completed: 4, CompletedAmount: 3000, SameDay: 1, SameDayAmount: 1000, Scheduled: 3, ScheduledAmount: 4000, Unscheduled: 3, UnscheduledAmount: 3000, UnscheduledSchedule: 2, UnscheduledDiscuss: 1 }] };
+        case 'new_patients_by_source': return { rows: [{ Source: 'Word of mouth', Patients: 5, Production: 2500 }, { Source: 'Unknown', Patients: 2, Production: 400 }, { Source: 'Patient referral', Patients: 3, Production: 1800 }] };
+        case 'visit_counts': return { rows: [{ Date: p.from, ProvNum: 0, Provider: 'Office', IsHygienist: false, Visits: 10 * days, Patients: 9 * days }, { Date: p.from, ProvNum: 1, Provider: 'DOC', IsHygienist: false, Visits: 6 * days, Patients: 6 * days }, { Date: p.from, ProvNum: 2, Provider: 'HYG', IsHygienist: true, Visits: 5 * days, Patients: 5 * days }] };
         default: throw err(404, 'not_found');
       }
     },

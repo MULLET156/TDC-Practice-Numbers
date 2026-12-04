@@ -373,3 +373,50 @@ test('Hygiene: recall and reappointment', async () => {
     assert.match((await s.req('/collections')).text, /Collections per staff hour/);
   } finally { await s.close(); }
 });
+
+test('staff cost: owner only, by job title, as a share of collections; hygienist production ÷ cost', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pn-cost-'));
+  const file = path.join(dir, 'targets.json');
+  const calls = [];
+  const client = require('./helpers').fakeClient();
+  const base = client.runReport;
+  client.runReport = async (n, p) => { calls.push(n); return base(n, p); };
+  const s = await start({ client, targetsFile: file });
+  try {
+    assert.match((await s.req('/')).text, /Put staff in job titles first/);
+    const set = await s.req('/settings');
+    assert.match(set.text, /name="emp_11"/); // staff list from the time clock
+    assert.equal((await s.req('/settings', { method: 'POST', body: 'rate_front=20&rate_hygienist=50&emp_11=front&emp_12=hygienist' })).status, 303);
+    const t = (await s.req('/')).text;
+    assert.match(t, /Staff cost <span class="tdc-muted">· owner only/);
+    assert.match(t, /Staff cost ÷ collections/);
+    assert.match(t, /<td>Hygienist<\/td>|>Hygienist</);
+    assert.match(t, /hours from staff without a job title/); // Vantoby has no title
+    const h = (await s.req('/hygiene')).text;
+    assert.match(h, /Hygiene production ÷ hygienist cost/);
+    calls.length = 0;
+    const admin = (await s.req('/?range=lm', { roles: 'admin' })).text;
+    assert.doesNotMatch(admin, /Staff cost/);
+    assert.doesNotMatch((await s.req('/hygiene?range=lm', { roles: 'admin' })).text, /hygienist cost/);
+    assert.ok(!calls.includes('staff_hours_by_employee'), 'never fetched for an admin');
+  } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('case acceptance on Production; Patients tab with sources and production per visit', async () => {
+  const s = await start();
+  try {
+    const p = (await s.req('/production')).text;
+    assert.match(p, /Case acceptance/);
+    assert.match(p, /70\.0%/); // (3,000 + 4,000) ÷ 10,000
+    assert.match(p, /66\.7%<\/span> leaving out work done the day it was planned/); // (7,000 − 1,000) ÷ 9,000
+    assert.match(p, /ready to schedule/);
+    const t = (await s.req('/patients')).text;
+    assert.match(t, /New patients by source/);
+    assert.match(t, /Word of mouth/);
+    assert.match(t, /Unknown/);
+    assert.match(t, /Production per visit/);
+    assert.match(t, /Visits by provider/);
+    assert.match((await s.req('/')).text, /href="\/m\/numbers\/patients/);
+  } finally { await s.close(); }
+});
