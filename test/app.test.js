@@ -420,3 +420,39 @@ test('case acceptance on Production; Patients tab with sources and production pe
     assert.match((await s.req('/')).text, /href="\/m\/numbers\/patients/);
   } finally { await s.close(); }
 });
+
+test('Patients: new-patient acceptance, retention, by month, by provider, patients seen', async () => {
+  const s = await start();
+  try {
+    const t = (await s.req('/patients')).text;
+    assert.match(t, /New patients: treatment accepted/);
+    assert.match(t, /75\.0%/); // (2,000 + 4,000) ÷ 8,000
+    assert.match(t, /Do new patients stay\?/);
+    assert.match(t, /60\.0%/); // 12 of 20 back for hygiene
+    assert.match(t, /New patients by month/);
+    assert.match(t, /New patients by provider/);
+    assert.match(t, /Patients seen/);
+    assert.match(t, /1\.25<\/span> visits per patient/);
+  } finally { await s.close(); }
+  const old = require('./helpers').fakeClient();
+  const b = old.runReport;
+  old.runReport = async (n, p) => { if (/^new_patient|patients_seen/.test(n) && n !== 'new_patients_by_source') { const e = new Error('Unknown report'); e.status = 404; e.code = 'not_found'; throw e; } return b(n, p); };
+  const s2 = await start({ client: old });
+  try {
+    const t = (await s2.req('/patients')).text;
+    assert.match(t, /Not available yet/);
+    assert.match(t, /New patients by source/); // the rest still works
+  } finally { await s2.close(); }
+});
+
+test('a report the gateway does not list for this key yet shows "Not available yet", not "Not allowed"', async () => {
+  const c = require('./helpers').fakeClient();
+  const b = c.runReport;
+  c.runReport = async (n, p) => { if (n === 'patients_seen') { const e = new Error('App "numbers" may not run report "patients_seen".'); e.status = 403; e.code = 'forbidden'; throw e; } return b(n, p); };
+  const s = await start({ client: c });
+  try {
+    const t = (await s.req('/patients')).text;
+    assert.match(t, /Patients seen[\s\S]{0,400}Not available yet/);
+    assert.doesNotMatch(t, /Not allowed/);
+  } finally { await s.close(); }
+});

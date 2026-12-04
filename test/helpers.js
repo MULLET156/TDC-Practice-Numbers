@@ -53,6 +53,11 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
         case 'case_acceptance': return { rows: [{ ProvNum: 1, Provider: 'DOC', Planned: 10, PlannedAmount: 10000, Completed: 4, CompletedAmount: 3000, SameDay: 1, SameDayAmount: 1000, Scheduled: 3, ScheduledAmount: 4000, Unscheduled: 3, UnscheduledAmount: 3000, UnscheduledSchedule: 2, UnscheduledDiscuss: 1 }] };
         case 'new_patients_by_source': return { rows: [{ Source: 'Word of mouth', Patients: 5, Production: 2500 }, { Source: 'Unknown', Patients: 2, Production: 400 }, { Source: 'Patient referral', Patients: 3, Production: 1800 }] };
         case 'visit_counts': return { rows: [{ Date: p.from, ProvNum: 0, Provider: 'Office', IsHygienist: false, Visits: 10 * days, Patients: 9 * days }, { Date: p.from, ProvNum: 1, Provider: 'DOC', IsHygienist: false, Visits: 6 * days, Patients: 6 * days }, { Date: p.from, ProvNum: 2, Provider: 'HYG', IsHygienist: true, Visits: 5 * days, Patients: 5 * days }] };
+        case 'new_patients_by_month': return { rows: [{ Month: p.from.slice(0, 7), Source: 'Word of mouth', Patients: 4 }, { Month: p.to.slice(0, 7), Source: 'Word of mouth', Patients: 2 }, { Month: p.to.slice(0, 7), Source: 'Unknown', Patients: 1 }] };
+        case 'new_patient_retention': return { rows: [{ NewPatients: 20, ReturnedHygiene: 12, ReturnedAny: 15, BookedNow: 9, NotEligibleYet: 0 }] };
+        case 'new_patients_by_provider': return { rows: [{ ProvNum: 1, Provider: 'DOC', IsHygienist: false, Patients: 6, FirstVisitProduction: 1800, Production: 9000 }] };
+        case 'new_patient_acceptance': return { rows: [{ Patients: 5, Planned: 9, PlannedAmount: 8000, Completed: 3, CompletedAmount: 2000, Scheduled: 2, ScheduledAmount: 4000, Unscheduled: 4, UnscheduledAmount: 2000, UnscheduledSchedule: 3, UnscheduledDiscuss: 1 }] };
+        case 'patients_seen': return { rows: [{ Patients: 8 * days, Visits: 10 * days }] };
         default: throw err(404, 'not_found');
       }
     },
