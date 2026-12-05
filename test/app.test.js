@@ -129,7 +129,7 @@ test('patient lists: only on request, not cached, and never logged', async () =>
     assert.equal(f.status, 200);
     assert.equal(f.headers['cache-control'], 'no-store');
     assert.equal(f.json.rows.length, 2);
-    assert.equal(f.json.rows[0].name, `${NAMES[0][0]}, ${NAMES[0][1]}`);
+    assert.equal(f.json.rows[0].name, `${NAMES[0][1][0]}. ${NAMES[0][0]}`, "J. Smith (DESIGN.md §5)");
     const before = s.client.calls.filter((c) => c[0] === 'ar_aging').length;
     await s.req('/api/list/families');
     assert.equal(s.client.calls.filter((c) => c[0] === 'ar_aging').length, before + 1, 'asked the gateway again (not cached)');
