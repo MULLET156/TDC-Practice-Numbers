@@ -473,3 +473,15 @@ test('A/R: over-90-days goal in dollars (2027 plan), yellow when over, never red
     assert.doesNotMatch(t.slice(t.indexOf('Over 90 days'), t.indexOf('Over 90 days') + 800), /data-status="alert"/);
   } finally { await s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Patients: patients coming and leaving (patient_flow)', async () => {
+  const s = await start();
+  try {
+    const t = (await s.req('/patients')).text;
+    assert.match(t, /Patients coming and leaving/);
+    assert.match(t, /Active patients by month/);
+    assert.match(t, /1,030/);
+    assert.match(t, /\+<span class="pn-num">|<span class="pn-num">\+30/);
+    assert.match(t, /Came back/);
+  } finally { await s.close(); }
+});
