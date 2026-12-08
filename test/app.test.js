@@ -485,3 +485,22 @@ test('Patients: patients coming and leaving (patient_flow)', async () => {
     assert.match(t, /Came back/);
   } finally { await s.close(); }
 });
+
+test('issue #36: a gateway that comes up after Practice Numbers is found within seconds, with no failure logged', async () => {
+  const client = require('./helpers').fakeClient();
+  const health = client.health;
+  let up = false;
+  client.health = async () => { if (!up) { const e = new Error('connect ECONNREFUSED'); e.status = 0; throw e; } return health(); };
+  const s = await start({ client, quickRetryMs: 50 });
+  try {
+    await new Promise((r) => setTimeout(r, 120)); // first checks fail: the gateway is still starting
+    const paused = await s.req('/production');
+    assert.equal(paused.status, 503);
+    assert.match(paused.text, /http-equiv="refresh"/); // the page reloads by itself
+    up = true;
+    await new Promise((r) => setTimeout(r, 200)); // quick retry, not 5 minutes
+    assert.equal(s.app.guard.ok, true);
+    assert.ok(!s.logs.some((l) => /opendental_failed/.test(l)), 'a short start-up gap is not logged as a failure');
+    assert.ok(s.logs.some((l) => /opendental_ok/.test(l)));
+  } finally { await s.close(); }
+});
