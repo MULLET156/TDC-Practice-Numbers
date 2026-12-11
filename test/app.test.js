@@ -316,7 +316,7 @@ test('owner settings: job-title rates and targets, owner only, saved to the modu
     assert.equal(j.rates.hygienist, 58);
     assert.equal(j.rates.assistant, null);
     assert.equal(j.targets.collectionRate, 0.97);
-    assert.equal(j.targets.hygShareLow, 0.25);
+    assert.equal(j.targets.hygShareLow, 0.30); // cleared box: back to the usual value
     assert.match((await s.req('/collections')).text, /goal 97\.0%/);
     const noTime = (l) => { try { const j = JSON.parse(l); delete j.time; delete j.ms; return JSON.stringify(j); } catch { return l; } };
     assert.ok(!s.logs.map(noTime).some((l) => /24\.5|rate_|"rates"|"targets"/.test(l)), 'values are never logged');
@@ -503,4 +503,32 @@ test('issue #36: a gateway that comes up after Practice Numbers is found within 
     assert.ok(!s.logs.some((l) => /opendental_failed/.test(l)), 'a short start-up gap is not logged as a failure');
     assert.ok(s.logs.some((l) => /opendental_ok/.test(l)));
   } finally { await s.close(); }
+});
+
+test('Practice health: vital signs over the last 90 days, with ranges, status words and what changed', async () => {
+  const s = await start();
+  try {
+    const t = (await s.req('/')).text;
+    assert.match(t, /Practice health <span class="tdc-muted">· last 90 days/);
+    for (const v of ['Collections ÷ net production', 'Case acceptance \\(dollars\\)', 'Hygiene share of production', 'Hygiene reappointment', 'Production per doctor day', 'Production per hygienist day', 'Active patients, past year', 'A\\/R over 90 days']) assert.match(t, new RegExp(v));
+    assert.match(t, /class="tdc-badge" data-status="(ok|warn|alert|new)">(Healthy|Watch|Off|No data)</);
+    assert.match(t, /Your goal: 98%\+/);
+    assert.match(t, /<svg class="pn-spark"/);
+    assert.doesNotMatch(t, /Staff cost ÷ collections/); // owner only, and no job titles set
+  } finally { await s.close(); }
+});
+
+test('health: band and change rules', () => {
+  const H = require('../lib/health');
+  assert.equal(H.band(0.99, 0.98, null), 'ok');
+  assert.equal(H.band(0.93, 0.98, null), 'alert');
+  assert.equal(H.band(0.32, 0.30, 0.35), 'ok');
+  assert.equal(H.band(0.28, 0.30, 0.35), 'warn');
+  assert.equal(H.band(0.15, 0.30, 0.35), 'alert');
+  assert.equal(H.band(25000, null, 20000), 'warn');
+  assert.equal(H.band(null, 0.9, null), 'new');
+  const m = H.changes([{ id: 'a', label: 'Collections ÷ net production', fmt: 'pct', value: 0.91, prev: 0.97 }, { id: 'b', label: 'Hygiene reappointment', fmt: 'pct', value: 0.925, prev: 0.92 }]);
+  assert.equal(m.length, 1);
+  assert.match(m[0].text, /fell from 97\.0% to 91\.0%/);
+  assert.equal(m[0].good, false);
 });
