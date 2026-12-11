@@ -23,6 +23,24 @@ The Dashboard home gets one tile, **Production MTD**: month to date against last
 
 **Numbers come only from Open Dental**, through the office gateway. If the gateway doesn't answer a report, that card says **Not available yet** instead of showing a made-up number, and a note at the top lists what's missing.
 
+
+## Practice health (top of At a glance)
+
+The vital signs that dental practice advisers watch most, over the **last 90 days**, each against a healthy range (shaded), with a status (Healthy, Watch, Off), the 90 days before and a year ago, and a 12-month line where Open Dental gives the number by month. A "What changed" box names the three biggest moves.
+
+| Vital sign | Healthy range | Where the range comes from |
+|---|---|---|
+| Collections ÷ net production | your goal (98%+) | Dental Economics: 98–99% of adjusted production, under 96% means billing or follow-up problems; Levin Group: 99% |
+| Case acceptance (dollars), planned 1–4 months ago | solid 60%+, top practices 75% | Henry Schein One Catalyst Index 2026: average about 45%, top 10% 75% |
+| Hygiene share of production | 30–35% | Dental Economics: about 35%; Michigan Dental Association: 65% doctor, 35% hygiene |
+| Hygiene reappointment | 90%+ | ADA, "Measuring Success" |
+| Production per doctor day | $3,500+ | Dental Economics |
+| Production per hygienist day | about $1,000 | Dental Economics; Aldrich Advisors |
+| Active patients, past year | holding or growing | Aldrich Advisors: at least as many new patients as are lost |
+| A/R over 90 days | your goal (at most $20,000) | 2027 plan |
+| Staff cost ÷ collections (owner only) | 25–30% | common overhead benchmarks (staff 25–30% of collections) |
+
+The owner can change any range in **Targets and staff costs**. Overhead and profit from QuickBooks Online are planned (TDC-Office-Plan #391).
 ## Where it runs
 
 **In the office, in Docker** (the TrueNAS box at TDC), next to the gateway and the Dashboard, with the real Open Dental (PLAN.md, "Where it runs"). It's a Docker image that updates itself from GitHub releases. **Setup: "Run it with Docker" below.**

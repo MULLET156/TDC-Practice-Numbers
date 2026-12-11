@@ -59,6 +59,7 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
         case 'new_patient_acceptance': return { rows: [{ Patients: 5, Planned: 9, PlannedAmount: 8000, Completed: 3, CompletedAmount: 2000, Scheduled: 2, ScheduledAmount: 4000, Unscheduled: 4, UnscheduledAmount: 2000, UnscheduledSchedule: 3, UnscheduledDiscuss: 1 }] };
         case 'patients_seen': return { rows: [{ Patients: 8 * days, Visits: 10 * days }] };
         case 'patient_flow': return { rows: [{ Month: p.from.slice(0, 7), Active: 1000, New: 10, Returned: 4, Lost: 8, Net: 6, LapseMonths: 18 }, { Month: p.to.slice(0, 7), Active: 1030, New: 12, Returned: 3, Lost: 5, Net: 10, LapseMonths: 18 }] };
+        case 'production_by_month': return { rows: [{ Month: p.from.slice(0, 7), ProvNum: 1, GrossProduction: 70000 }, { Month: p.from.slice(0, 7), ProvNum: 2, GrossProduction: 30000 }, { Month: p.to.slice(0, 7), ProvNum: 1, GrossProduction: 20000 }, { Month: p.to.slice(0, 7), ProvNum: 2, GrossProduction: 9000 }] };
         default: throw err(404, 'not_found');
       }
     },
