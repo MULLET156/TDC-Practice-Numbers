@@ -10,7 +10,7 @@ const SECRET = 'a1'.repeat(32);
 const NAMES = [['Testerson', 'Zorbelle'], ['Samplefield', 'Quixley']];
 
 /** A fake gateway client with the same interface as core/'s gateway client. */
-function fakeClient({ stage = 'design', opendental, missing = [], down = false } = {}) {
+function fakeClient({ stage = 'design', opendental, missing = [], down = false, reports = {} } = {}) {
   const calls = [];
   const err = (status, code) => Object.assign(new Error(code), { status, code });
   return {
@@ -21,6 +21,7 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
       calls.push([name, p]);
       if (down) throw err(0, 'unreachable');
       if (missing.includes(name)) throw err(501, 'not_implemented');
+      if (reports[name]) return reports[name](p);
       const days = p.from && p.to ? Math.round((Date.parse(p.to) - Date.parse(p.from)) / 86400000) + 1 : 1;
       switch (name) {
         case 'production_by_provider': return { rows: [{ ProvNum: 1, GrossProduction: 1000 * days, ProcCount: 4 * days }, { ProvNum: 2, GrossProduction: 300 * days, ProcCount: 3 * days }] };
@@ -69,11 +70,11 @@ function fakeClient({ stage = 'design', opendental, missing = [], down = false }
 async function start(opts = {}) {
   const logs = [];
   const client = opts.client || fakeClient(opts);
-  const app = createApp({ secret: SECRET, ...(opts.demoOnly !== undefined ? { demoOnly: opts.demoOnly } : { stage: opts.appStage || 'design' }), client, lists: opts.lists !== false, countCodes: ['D2740'], log: (l) => logs.push(l), tileTimeoutMs: opts.tileTimeoutMs, targetsFile: opts.targetsFile || null, ...(opts.firstPaintMs !== undefined ? { firstPaintMs: opts.firstPaintMs } : {}), ...(opts.now ? { now: opts.now } : {}), ...(opts.quickRetryMs ? { quickRetryMs: opts.quickRetryMs } : {}) });
+  const app = createApp({ secret: SECRET, ...(opts.demoOnly !== undefined ? { demoOnly: opts.demoOnly } : { stage: opts.appStage || 'design' }), client, lists: opts.lists !== false, countCodes: ['D2740'], log: (l) => logs.push(l), tileTimeoutMs: opts.tileTimeoutMs, targetsFile: opts.targetsFile || null, ...(opts.firstPaintMs !== undefined ? { firstPaintMs: opts.firstPaintMs } : {}), ...(opts.now ? { now: opts.now } : {}), ...(opts.quickRetryMs ? { quickRetryMs: opts.quickRetryMs } : {}), ...(opts.qbo ? { getSetting: (k) => opts.qbo.settings[k], qboFile: opts.qbo.file || null, qboFetch: opts.qbo.fetch, qboUrls: opts.qbo.urls } : {}) });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   const port = app.server.address().port;
-  function req(p, { roles = 'owner', sign = true, method = 'GET', time = Date.now(), body = null } = {}) {
-    const headers = {};
+  function req(p, { roles = 'owner', sign = true, method = 'GET', time = Date.now(), body = null, headers: extra = {} } = {}) {
+    const headers = { ...extra };
     if (sign) {
       const t = String(time);
       Object.assign(headers, { 'x-tdc-user': 'tester', 'x-tdc-name': 'Test Owner', 'x-tdc-roles': roles, 'x-tdc-base': '/m/numbers', 'x-tdc-time': t, 'x-tdc-sig': tdcSignature(SECRET, t, method, p, 'tester', roles, '/m/numbers') });
