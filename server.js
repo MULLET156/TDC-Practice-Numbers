@@ -57,6 +57,9 @@ try {
     tz: settings.get('TDC_TZ') || 'America/Los_Angeles', // fallback; the Dashboard's X-TDC-Office header wins
     // Clinic days fallback (0 = Sunday … 6 = Saturday); Dashboard → Settings → Office wins.
     targetsFile: path.join(process.env.TDC_CONFIG || __dirname, 'targets.json'), // owner settings (lib/targets.js)
+    // QuickBooks Online (CONTRACT §8): keys from module.env, the connection kept in /config (mode 600).
+    getSetting: (k) => settings.get(k),
+    qboFile: path.join(process.env.TDC_CONFIG || __dirname, 'quickbooks.json'),
     clinicDays: (() => { const d = String(settings.get('CLINIC_DAYS') || '').split(',').filter((x) => x.trim() !== '').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6); return d.length ? [...new Set(d)].sort() : null; })(),
   });
 } catch (err) {
@@ -66,7 +69,7 @@ try {
 }
 
 // Which settings are in, and where from: names only, never values.
-const where = Object.fromEntries(['MODULE_SECRET', 'GATEWAY_KEY', 'GATEWAY_URL'].map((k) => [k, settings.source(k)]));
+const where = Object.fromEntries(['MODULE_SECRET', 'GATEWAY_KEY', 'GATEWAY_URL', 'QBO_CLIENT_ID', 'QBO_CLIENT_SECRET'].map((k) => [k, settings.source(k)]));
 if (process.argv.includes('--check')) {
   console.log(`Practice Numbers ${VERSION}: settings OK (${mode}). ${Object.entries(where).map(([k, v]) => `${k}: ${v}`).join(', ')}`);
   process.exit(0);

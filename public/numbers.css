@@ -164,3 +164,9 @@ html.pn-js .pn-figure[data-view="table"] .pn-chartbox { display: none; }
 @media (max-width: 720px) {
   .pn-vital { grid-template-columns: 1fr auto; grid-template-areas: "name value" "bar badge" "spark spark" "sub sub"; }
 }
+
+/* QuickBooks: setup steps and the month-by-month list (owner only) */
+.pn-steps { margin: 0 0 12px; padding-left: 1.4em; }
+.pn-steps li { margin: 4px 0; }
+details.pn-figure > summary { cursor: pointer; padding: 4px 0; }
+.pn-settings select { max-width: 100%; }

@@ -39,8 +39,36 @@ The vital signs that dental practice advisers watch most, over the **last 90 day
 | Active patients, past year | holding or growing | Aldrich Advisors: at least as many new patients as are lost |
 | A/R over 90 days | your goal (at most $20,000) | 2027 plan |
 | Staff cost ÷ collections (owner only) | 25–30% | common overhead benchmarks (staff 25–30% of collections) |
+| Overhead ÷ collections (owner only, QuickBooks) | 55–65% | ADA: average 60–65% of collections; Dental Economics (dental CPA): about 60% |
+| Profit before doctor pay (owner only, QuickBooks) | 35%+ | what is left when overhead is 65% or less |
 
-The owner can change any range in **Targets and staff costs**. Overhead and profit from QuickBooks Online are planned (TDC-Office-Plan #391).
+The owner can change any range in **Targets and staff costs**.
+
+## Overhead and profit (QuickBooks Online, owner only)
+
+With QuickBooks connected, **At a glance** gets a **Where the money goes** section (last 3 full months), and the scorecard gets **Overhead ÷ collections** and **Profit before doctor pay**. Practice Numbers reads only the monthly **Profit and Loss**; it never changes the books. Admins never see it, and their visits never call QuickBooks.
+
+- **Overhead** is every cost of running the practice except the doctor's own pay, ÷ Open Dental collections for the same months.
+- Each QuickBooks expense account goes in one group: Staff, Dental supplies, Lab and milling, Facility and equipment, Marketing, Office and other, or **Not overhead** (doctor pay, loan payments and interest, depreciation, owner perks). Practice Numbers guesses from the account name; the owner fixes any guess under **Targets and staff costs → QuickBooks accounts**.
+
+| Group | Healthy share of collections | Source |
+|---|---|---|
+| Staff | 25–30% (your staff cost targets) | Burkhart Dental overhead analysis: 26–31% |
+| Dental supplies | 5–7% | Dental Economics: budget 6% |
+| Lab and milling | 7–10% | Dental Economics: budget 8%, and CAD/CAM blocks belong in lab fees |
+| Facility and equipment | 7–10% | Dental Economics: about 10%, rent about half of it |
+| Marketing | 2–5% | Dental Economics 1–2%; other advisers 3–5% |
+| Office and other | up to 9% | Dental Economics: 11% for business costs including marketing |
+
+**Set it up once (Windows or any computer):**
+
+1. Go to **developer.intuit.com**, sign in with the practice's Intuit login, and choose **Create an app** → **QuickBooks Online and Payments**. Name it "TDC Practice Numbers". Pick the **Accounting** scope only.
+2. Open the app's **Keys & credentials** → **Production**. Intuit asks a short questionnaire (it's an app for your own company; answer for one company, no app store listing). Under **Redirect URIs** add the office address followed by `/m/numbers/qbo/callback`, for example `https://<office name>:<port>/m/numbers/qbo/callback`. If you also open the Dashboard by its away address, add that one too.
+3. Copy the **Client ID** and **Client Secret** into the Dashboard: **Settings → Connections → QuickBooks Online** (owner password). Practice Numbers picks them up within a minute.
+4. In Practice Numbers, open **Targets and staff costs** → **Connect QuickBooks** → **Continue to QuickBooks**, sign in, pick the practice's company and tap **Connect**. You come back to the same page with "Connected".
+5. Check the **QuickBooks accounts** list: put each account in the right group and tap **Save**.
+
+The connection (company id and sign-in token) is kept in the module's own folder (`quickbooks.json`, owner-readable only); the keys stay in the Dashboard. **Disconnect** on the same page forgets it and tells QuickBooks. QuickBooks asks you to sign in again if the connection isn't used for about 100 days; Practice Numbers then shows **Reconnect QuickBooks**. For a test company, set `QBO_SANDBOX=on` and use the app's Development keys. If the office address can't be worked out, set `QBO_REDIRECT_URI` to the exact Redirect URI.
 ## Where it runs
 
 **In the office, in Docker** (the TrueNAS box at TDC), next to the gateway and the Dashboard, with the real Open Dental (PLAN.md, "Where it runs"). It's a Docker image that updates itself from GitHub releases. **Setup: "Run it with Docker" below.**
@@ -160,6 +188,7 @@ You need **Node.js 20 or newer**: in **Command Prompt**, `node -v` should say v2
 8. **On a phone:** the tabs move to the bottom of the screen; charts turn into sideways bars.
 9. Log in as someone who is **not** an owner or admin: Practice Numbers isn't in their apps, and its address says "Practice Numbers is for owners and admins".
 10. **Dashboard tile:** the home page shows **Production MTD** with last month to date under it.
+11. **QuickBooks (owner):** after the setup steps above, **At a glance** shows **Where the money goes** with overhead, overhead ÷ collections and profit before doctor pay, and the scorecard shows the same two percentages. Check the overhead total against QuickBooks **Reports → Profit and Loss** for the same 3 months, less the accounts in **Not overhead**. Log in as an admin: none of it shows.
 
 **Contract check (for agents):** on the NAS, with the module running, from a copy of TDC-Dental-Dashboard:
 ```
